@@ -16,7 +16,9 @@ public:
     // BudTransport: queues the request. The bud applies it in step().
     void sendOutput(const OutputRequest& request) override;
 
-    // DevControls: {"tankLevel": 5, "soilMoisture": 20, "online": false}
+    // DevControls: {"tankLevel": 5, "soilMoisture": 20, "online": false,
+    //               "confirmDelayMs": 2000, "dropOutputs": 1}
+    // confirmDelayMs delays output reports; dropOutputs loses the next N output requests.
     std::string apply(const Json& body) override;
 
     // Advance the simulation and talk to the hub. Call about once a second.
@@ -35,8 +37,11 @@ private:
     double soil_ = 25.0;
     double tank_ = 60.0;
     int64_t lastStepMs_ = 0;
+    int64_t confirmDelayMs_ = kConfirmDelayMs;
+    int dropOutputs_ = 0;
 
     static constexpr int64_t kConfirmDelayMs = 200;
+    static constexpr int64_t kMaxConfirmDelayMs = 60 * 1000;
     static constexpr int64_t kBudMaxRunMs = 30 * 1000;  // the bud's own limit, independent of the hub
 };
 
