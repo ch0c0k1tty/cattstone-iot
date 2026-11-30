@@ -1,0 +1,72 @@
+cmake_minimum_required(VERSION 3.16)
+project(mitty_hub CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra -Wpedantic)
+
+find_package(Threads REQUIRED)
+
+add_library(hubcore
+        src/json.cpp
+        src/hub.cpp
+        src/api.cpp
+        src/http.cpp
+        src/static_site.cpp
+        src/sim.cpp)
+target_include_directories(hubcore PUBLIC src)
+target_link_libraries(hubcore PUBLIC Threads::Threads)
+
+add_executable(mitty-hub src/main.cpp)
+target_link_libraries(mitty-hub PRIVATE hubcore)
+
+enable_testing()
+add_executable(hub-tests tests/test_hub.cpp)
+target_link_libraries(hub-tests PRIVATE hubcore)
+add_test(NAME hub-tests COMMAND hub-tests)
+
+# --- React dashboard (optional) -------------------------------------------
+set(MITTY_DASHBOARD_DIR "${CMAKE_SOURCE_DIR}/../frontend/mitty-dashboard"
+        CACHE PATH "Folder with the dashboard's package.json")
+option(MITTY_BUILD_DASHBOARD "Build the React dashboard together with the hub" OFF)
+
+if(MITTY_BUILD_DASHBOARD)
+  find_program(NPM_EXECUTABLE npm)
+  if(NOT NPM_EXECUTABLE)
+    message(FATAL_ERROR "npm was not found. Install Node.js or turn off MITTY_BUILD_DASHBOARD.")
+  endif()
+
+  file(GLOB_RECURSE DASHBOARD_SOURCES CONFIGURE_DEPENDS
+          "${MITTY_DASHBOARD_DIR}/src/*" "${MITTY_DASHBOARD_DIR}/public/*")
+
+  # Install packages only when package-lock.json changes.
+  add_custom_command(
+          OUTPUT "${MITTY_DASHBOARD_DIR}/node_modules/.package-lock.json"
+          COMMAND ${NPM_EXECUTABLE} ci
+          WORKING_DIRECTORY "${MITTY_DASHBOARD_DIR}"
+          DEPENDS "${MITTY_DASHBOARD_DIR}/package-lock.json"
+          COMMENT "Installing dashboard packages"
+          VERBATIM)
+
+  # Rebuild dist/ when the sources or config change.
+  add_custom_command(
+          OUTPUT "${MITTY_DASHBOARD_DIR}/dist/index.html"
+          COMMAND ${NPM_EXECUTABLE} run build:hub
+          WORKING_DIRECTORY "${MITTY_DASHBOARD_DIR}"
+          DEPENDS "${MITTY_DASHBOARD_DIR}/node_modules/.package-lock.json"
+          "${MITTY_DASHBOARD_DIR}/package.json"
+          "${MITTY_DASHBOARD_DIR}/index.html"
+          "${MITTY_DASHBOARD_DIR}/vite.config.ts"
+          "${MITTY_DASHBOARD_DIR}/.env.hub"
+          ${DASHBOARD_SOURCES}
+          COMMENT "Building the dashboard"
+          VERBATIM)
+
+  # ALL puts it in the default build. Without it, a custom target only builds when you ask for it.
+  add_custom_target(dashboard ALL DEPENDS "${MITTY_DASHBOARD_DIR}/dist/index.html")
+  add_dependencies(mitty-hub dashboard)
+endif()
