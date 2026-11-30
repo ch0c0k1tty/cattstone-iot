@@ -9,6 +9,7 @@
 #include "api.hpp"
 #include "hub.hpp"
 #include "json.hpp"
+#include "sim.hpp"
 #include "static_site.hpp"
 
 using namespace mitty;
@@ -187,6 +188,38 @@ int main() {
         CHECK(x.value == 40);
         CHECK(r.part("plant-pump").reported.has_value());
         CHECK(r.on().ok);
+    });
+
+    test("simulated bud delays confirmations when asked", [] {
+        ManualClock clock{1800000000000LL};
+        SimulatedBud bud("windowsill");
+        Hub hub(clock, bud, WateringConfig{});
+        hub.loadDemoHousehold();
+        bud.step(hub, clock.t);
+        CHECK(bud.apply(*Json::parse("{\"confirmDelayMs\": 3000}")).empty());
+        CommandInput in; in.state = "on"; in.durationSeconds = 10; in.expiresAtMs = clock.t + 15000;
+        CommandResult c = hub.submitCommand("plant-pump", in);
+        CHECK(c.ok);
+        clock.t += 1000; bud.step(hub, clock.t);   // delivered, waiting 3 s
+        clock.t += 1000; bud.step(hub, clock.t);
+        CHECK(hub.getCommand(c.command.id)->status == "pending");
+        clock.t += 3000; bud.step(hub, clock.t);
+        CHECK(hub.getCommand(c.command.id)->status == "applied");
+    });
+
+    test("simulated bud can drop output requests", [] {
+        ManualClock clock{1800000000000LL};
+        SimulatedBud bud("windowsill");
+        Hub hub(clock, bud, WateringConfig{});
+        hub.loadDemoHousehold();
+        bud.step(hub, clock.t);
+        CHECK(bud.apply(*Json::parse("{\"dropOutputs\": 1}")).empty());
+        CommandInput in; in.state = "on"; in.durationSeconds = 10; in.expiresAtMs = clock.t + 5000;
+        CommandResult c = hub.submitCommand("plant-pump", in);
+        for (int i = 0; i < 6; ++i) { clock.t += 1000; bud.step(hub, clock.t); hub.tick(); }
+        CHECK(hub.getCommand(c.command.id)->status == "expired");
+        CHECK(!bud.apply(*Json::parse("{\"confirmDelayMs\": -1}")).empty());
+        CHECK(!bud.apply(*Json::parse("{\"dropOutputs\": 1000}")).empty());
     });
 
     test("pending commands fail when the bud goes offline", [] {
