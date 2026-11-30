@@ -121,7 +121,7 @@ A bud with soil sensor component `0x0004` reports moisture 23.5 that was read 2 
 01                       \\ member      = 1 (moisture)
 04                       \\ value_type  = scaled
 D0 07 00 00              \\ age         = 2000 ms
-BC 5B 00 00              \\ value       = 23500
+CC 5B 00 00              \\ value       = 23500
 xx xx xx xx xx xx xx xx  \\ tag
 ```
 
@@ -159,11 +159,11 @@ If the pairing window is closed or the user declines, the hub ignores the reques
 
 ### Reading
 
-1. `→ READING` with its age and the value, `ack_required` set.
-2. `← ACK` with the counter.
+1. `→ READING` with its age and the value. `ack_required` is optional for readings (see Counter and acknowledgement). The checks below assume it is set.
+2. `← ACK` with the counter, if `ack_required` was set.
 3. The hub saves the reading, evaluates rules and safety limits, and updates the dashboard.
 
-Checks: the hub marks the reading unknown once the age exceeds the member's staleness bound. It also handles `value_type = unknown`. If it sends no `ACK`, the bud resends the same counter with `retransmit`, and the hub saves the reading once.
+Checks: the hub marks the reading unknown once the age exceeds the member's staleness bound. It also handles `value_type = unknown`. If `ack_required` was set and no `ACK` arrives, the bud resends the same counter with `retransmit`, and the hub saves the reading once.
 
 ### Command
 

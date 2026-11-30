@@ -318,6 +318,9 @@ class MockCodec {
           out->number = 0;
           break;
         case ValueType::kBool:
+          out->number = U8();
+          if (out->number > 1) return false;  // the spec allows only 0 or 1
+          break;
         case ValueType::kNamed:
           out->number = U8();
           break;
