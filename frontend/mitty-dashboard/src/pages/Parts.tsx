@@ -12,12 +12,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import { createDemoPartsSource } from "@/features/parts/demo-source.ts";
 import { useParts } from "@/features/parts/use-parts.ts";
+import { createHubPartsSource } from "@/features/hub/hub-source.ts";
+import { HUB_MODE } from "@/features/hub/token.ts";
+
 import type { ConnectionStatus, Metric, Part, PartsDataSource, PartsSnapshot, ReadingValue } from "@/features/parts/types.ts";
 
 import { Render } from "@/lib/renders.tsx";
 
 // Stable instance: swapping this prop is all that's needed to connect a real provider.
 const demoSource = createDemoPartsSource();
+const defaultSource: PartsDataSource = HUB_MODE ? createHubPartsSource() : demoSource;
 const RANGES = [60, 360, 1440] as const;
 const fmtTime = (time: number, range: number) => new Date(time).toLocaleTimeString([], {
   hour: "numeric", ...(range <= 60 ? { minute: "2-digit" as const } : {}),
@@ -215,7 +219,7 @@ function Network({ data }: { data: PartsSnapshot }) {
   </Card>;
 }
 
-export function Parts({ source = demoSource }: { source?: PartsDataSource }) {
+export function Parts({ source = defaultSource }: { source?: PartsDataSource }) {
   const { data, loading, error, pending, refresh, setControl } = useParts(source);
   const [minutes, setMinutes] = useState<number>(1440);
   const [cursor, setCursor] = useState<number | null>(null);
