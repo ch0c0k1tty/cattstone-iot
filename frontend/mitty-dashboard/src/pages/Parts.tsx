@@ -1,7 +1,7 @@
 import { useMemo, useState, type PointerEvent } from "react";
 import {
   AlertTriangle, ChevronDown, ChevronRight, CircleHelp,
-  Droplets, Gauge, Lightbulb, Plug, Radio, RefreshCw, ShieldCheck,
+  Droplets, Gauge, Lightbulb, Plug, RefreshCw, ShieldCheck,
   Thermometer,
 } from "lucide-react";
 
@@ -219,7 +219,7 @@ export function Parts({ source = demoSource }: { source?: PartsDataSource }) {
   const { data, loading, error, pending, refresh, setControl } = useParts(source);
   const [minutes, setMinutes] = useState<number>(1440);
   const [cursor, setCursor] = useState<number | null>(null);
-  const to = data ? toMs(data.updatedAt) : Date.now();
+  const [to] = useState(() => data ? toMs(data.updatedAt) : Date.now());
   const from = to - minutes * 60_000;
   const partsById = useMemo(() => new Map(data?.parts.map((part) => [part.id, part]) ?? []), [data]);
 

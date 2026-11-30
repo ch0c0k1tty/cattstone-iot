@@ -23,9 +23,13 @@ export function useParts(source: PartsDataSource, refreshMs = 5_000) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void refresh(controller.signal);
+    const initialRefresh = window.setTimeout(() => { void refresh(controller.signal); }, 0);
     const id = window.setInterval(() => { void refresh(controller.signal); }, refreshMs);
-    return () => { controller.abort(); window.clearInterval(id); };
+    return () => {
+      controller.abort();
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(id);
+    };
   }, [refresh, refreshMs]);
 
   const setControl = useCallback(async (partId: string, metricId: string, value: ReadingValue) => {
