@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 
 import { Parts } from "@/pages/Parts.tsx";
+import { Dashboard } from "@/pages/Dashboard.tsx";
 import { SignIn } from "@/features/hub/SignIn.tsx";
 import { useHubSession } from "@/features/hub/use-hub-session.ts";
 import { HUB_MODE } from "@/features/hub/token.ts";
@@ -122,12 +123,7 @@ export default function App() {
               <SignIn onSignedIn={() => setSignedIn(true)} />
           ) : (
               <>
-                {page === "dashboard" && (
-                    <Placeholder
-                        title="Dashboard"
-                        description="Monitor your space, builds, and sensor readings."
-                    />
-                )}
+                {page === "dashboard" && <Dashboard />}
 
                 {page === "automations" && (
                     <Placeholder
