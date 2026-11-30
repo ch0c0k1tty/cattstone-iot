@@ -2,7 +2,7 @@
 
 The hub stores the household's rules and serves the dashboard. It is the only route between a person's devices and the hardware (FR-5).
 
-The hub software is not yet built. The prototype simulates it in the browser.
+This page describes the full design. [The prototype](#the-prototype) covers what exists today.
 
 ## Hardware
 
@@ -13,7 +13,7 @@ The hub software is not yet built. The prototype simulates it in the browser.
 | | It must provide a button that starts pairing and a status light for states such as ready and pairing. |
 | HWI-5 | The hub should support an optional battery and report when it is running on one. Shutdown on battery must be orderly so that storage is not corrupted. |
 
-The software is planned in C++ on a lightweight Linux system.
+The software is written in C++ and targets a lightweight Linux system.
 
 ## Responsibilities
 
@@ -21,13 +21,11 @@ The software is planned in C++ on a lightweight Linux system.
 - Receive readings and mark stale or missing ones as unknown.
 - Decide Settings and keep alerts.
 - Run the rules that act at a moment.
-- Send each bud the rules for its own outputs, along with the values those outputs should take.
+- Send each bud the rules for its own outputs.
 - Check rules as they are saved, and keep running the last household that passed.
 - Store the household text and the history of readings.
-- Serve the dashboard and an authenticated API with live updates.
-- Keep a log of faults and of who changed what.
-
-Buds decide their own outputs, as [Architecture](Architecture#the-tiers) sets out.
+- Serve the dashboard and its API.
+- Log faults and who changed what.
 
 ## Modules
 
@@ -38,13 +36,11 @@ Buds decide their own outputs, as [Architecture](Architecture#the-tiers) sets ou
 | Automation engine | Evaluates rules and applies Safeguards to every command |
 | Storage | Saves the household text and the history of readings |
 
-The radio transport is kept apart from the automation engine, so a change of wireless technology would stay inside the bud manager. Each module can be tested alone.
+The radio transport is kept apart from the automation engine, so a change of wireless technology would stay inside the bud manager.
 
 ## The household text
 
-A household is one text file on the hub. It holds the hardware layout and the rules. Live values are not stored as data, because the hub computes them at each step.
-
-### Example
+A household is one text file on the hub. It holds the hardware layout and the rules. Live values are computed at each step and not stored.
 
 ```lisp
 (automation water-fern
@@ -67,7 +63,7 @@ The keywords are placeholders, though the shape of each form is settled.
 | --- | --- | --- |
 | Bud | symbol | Its sockets |
 | Part | symbol | Its bud and socket, plus its type |
-| Member | part and name | Its kind, which is one of reading, moment, control, or action. A reading has a unit and a staleness bound. A control has a usual value and a time limit for a person's command. |
+| Member | part and name | Its kind. A reading has a unit and a staleness bound. A control has a usual value and a time limit for a person's command. |
 | Automation | symbol | Its rules |
 | Rule | automation and id, as in `water-fern/r2` | Its kind, and the condition or moment it acts on |
 | Control | a member or a Setting | Its usual value and its list of rules, highest first |
@@ -96,8 +92,20 @@ The editor keeps a small store of its own for drafts and routines. Deleting all 
 
 ## API
 
-The dashboard talks to the hub over HTTP with JSON, and receives live updates over a WebSocket. Every request that reads private data or changes anything requires a signed-in session. Anyone can build their own dashboard against the same API.
+The dashboard talks to the hub over HTTP with JSON and receives live updates over a WebSocket. Every request that reads private data or changes anything requires a signed-in session. Anyone can build their own dashboard against the same API.
 
-The API and the bud message format are versioned so that an update does not break an existing setup.
+The API and the bud message format are versioned so that an update does not break an existing setup. The [OpenAPI draft](https://github.com/ch0c0k1tty/cattstone-iot/blob/main/docs/api/mitty-hub-openapi.yaml) lists the proposed endpoints.
 
-The [OpenAPI draft](https://github.com/ch0c0k1tty/cattstone-iot/blob/main/docs/api/mitty-hub-openapi.yaml) lists the proposed endpoints.
+## The prototype
+
+The prototype in [`hub/`](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/hub) is a C++17 program with no third-party libraries. It runs one watering setup against a simulated bud and answers the API's read and command endpoints. It can also serve the dashboard's built files. Its [README](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/hub#readme) covers building and running it.
+
+The simulated bud can be told to go offline, or to delay or drop an output request, which exercises the handling of desired and reported values.
+
+### Still to come
+
+- The Bluetooth transport and pairing.
+- Live updates over a WebSocket.
+- Storage. A restart loses history.
+- Accounts and encrypted connections. [Security](Security#signing-in) describes the stand-in.
+- Rules read from the household text. The household and its watering rule are fixed in code.

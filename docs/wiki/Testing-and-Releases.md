@@ -4,7 +4,7 @@
 
 - Every requirement traces to at least one test case, and a matrix records the mapping.
 - Black-box tests are written from the [Requirements](Requirements).
-- Every test runs offline, since Mitty must work with no internet connection.
+- Every test runs offline.
 - The rule engine and the message parser are written test-first where practical, because their behavior is specified precisely.
 - Every fixed defect gets a test.
 
@@ -22,7 +22,7 @@
 | | | Requested and confirmed output states |
 | | | Saved data surviving a restart and a power cut |
 | | | Permission checks on every API endpoint |
-| System | The whole system in a setting close to a home | Writing a "water when dry" rule for a new watering setup and watching it run |
+| System | The whole system in a setting close to a home | Writing a rule that waters dry soil for a new setup and watching it run |
 | | | The performance targets on the Requirements page |
 | | | Several days of continuous running to reveal memory leaks and storage growth |
 | Usability | People using the dashboard | Automated checks and manual review against WCAG 2.2 Level AA |
@@ -63,13 +63,23 @@ Bluetooth range varies with walls and interference, so range and reconnection te
 
 ## Tools
 
-The dashboard uses Vitest for unit tests and the TypeScript compiler for type checking. Tools for the hub and the firmware will be chosen as that code is written.
+| Code | Tools |
+| --- | --- |
+| Dashboard | Vitest for unit tests and the TypeScript compiler for type checking |
+| Hub | CMake to build, and CTest to run a plain C++ test program |
+| Firmware | To be chosen |
 
 ## Continuous integration
 
-Every pull request runs a check on its branch name, described in [CONTRIBUTING.md](https://github.com/ch0c0k1tty/cattstone-iot/blob/main/CONTRIBUTING.md).
+### Running today
 
-The plan is for every pull request to `main` to also run the unit tests and the type check, then build each firmware. It would merge only when all of them pass. System and security tests would run nightly or before a release.
+- Every pull request has its branch name checked against [CONTRIBUTING.md](https://github.com/ch0c0k1tty/cattstone-iot/blob/main/CONTRIBUTING.md).
+- A push or pull request that changes `hub/` builds the hub and runs its tests.
+
+### Planned
+
+- Every pull request to `main` runs the dashboard's unit tests and type check, then builds each firmware. It merges only when all of them pass.
+- System and security tests run nightly or before a release.
 
 ## Repositories
 

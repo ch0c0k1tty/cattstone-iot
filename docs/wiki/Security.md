@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | SR-1 | Access to any protected resource or control must require authorization. | Viewing readings and changing anything both require it. The hub rejects unauthenticated requests to the API and the WebSocket. The local PIN locks for a period after repeated failed attempts. |
 | SR-2 | All stored data must be protected and private. | Readings, logs, rules, and accounts are stored on the hub. Passwords and PINs are stored as salted hashes. A bud stores only the credentials it needs to reach its hub. Users must be able to delete their data. |
-| SR-3 | A software fault or an attack must not cause physical harm or damage. | Every output has a usual value and returns to it when contact with the hub is lost. Every output has a maximum run time, enforced on the bud. Buds reject unsigned or modified firmware. |
+| SR-3 | A software fault or an attack must not cause physical harm or damage. | An output with no usable rule returns to its usual value when contact with the hub is lost. Every output has a maximum run time, enforced on the bud. Buds reject unsigned or modified firmware. |
 | SR-4 | Data in transit must be protected against eavesdropping and tampering. | Buds pair using Bluetooth LE Secure Connections, with user confirmation. The hub ignores any device that is not paired. Messages carry a counter so that a captured command cannot be replayed. |
 | SR-5 | The hub must expose as little to the network as possible. | It opens only the ports the dashboard and API need. Buds expose no service other than Bluetooth. The hub should cap connections and request sizes so that a client cannot crash it. |
 
@@ -14,7 +14,9 @@
 
 The app asks a person to sign in before it shows a home (FR-7). On the home network, the hub can require a four-digit PIN. Permissions limit who can manage accounts or pair new buds.
 
-Pairing a bud works only during a short window that a person opens, either with the hub's button or from the dashboard after signing in.
+A bud can be paired only during a short window that a person opens, either with the hub's button or from the dashboard after signing in.
+
+The [hub prototype](Hub#the-prototype) stands in for accounts with one shared token, read from the `MITTY_TOKEN` environment variable and required on every API request. It has no encrypted connection yet, so by default it listens only on the machine it runs on.
 
 ## Threat model
 
@@ -78,9 +80,9 @@ Threats are grouped by STRIDE category.
 | Modder-made hardware misbehaves | It follows the same pairing and message checks as any other part |
 | An open service gives access to the operating system | Only the web and API ports are exposed |
 
-## Open questions
+## Open question
 
-- How browsers will trust the hub's certificate on the home network is undecided.
+How browsers will trust the hub's certificate on the home network is undecided.
 
 ## References
 

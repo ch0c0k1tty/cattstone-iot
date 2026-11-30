@@ -1,8 +1,6 @@
 # Requirements
 
-Requirements that constrain a single component sit on that component's page, such as the hardware interfaces on [Buds and Parts](Buds-and-Parts) and the security requirements on [Security](Security).
-
-IDs match the functional specification.
+IDs match the functional specification. Hardware requirements are on the [Hub](Hub) and [Buds and Parts](Buds-and-Parts) pages, and security requirements are on [Security](Security).
 
 ## Scope
 
@@ -28,15 +26,15 @@ A **builder** assembles parts and writes rules. A **modder** makes their own har
 
 | ID | Requirement | Details |
 | --- | --- | --- |
-| FR-1 | Users must be able to assemble parts into a working setup without soldering or wiring. | Parts plug into buds, and a user can link or unlink one at any time. Automations can be added and removed at any time. A part can be used in any automation, including a part that came in a kit. Any part can replace another of its type without the rules changing. |
-| FR-2 | Users must be able to program their setup by writing rules, grouped into automations. | The dashboard provides a visual editor in which each rule reads as a sentence. Most rules describe a state to keep, or a value to rule out, while a condition holds. A rule that acts at a moment may be limited by a condition. Rules are stored in a text form equivalent to the editor, which users never need to read. Users must be able to export automations in a portable format, and should be able to import premade ones from a public library. |
-| FR-4 | Users must be able to monitor and control their setup from a device on the home network, with no internet connection. | They can view readings from their parts and change how parts and rules are configured. |
+| FR-1 | Users must be able to assemble parts into a working setup without soldering or wiring. | Parts plug into buds and can be linked or unlinked at any time. Any part can be used in any automation, including one that came in a kit. A part can replace another of its type without the rules changing. |
+| FR-2 | Users must be able to program their setup by writing rules, grouped into automations. | The dashboard provides a visual editor in which each rule reads as a sentence. Rules are stored in an equivalent text form that users never need to read. Users must be able to export automations in a portable format, and should be able to import premade ones from a public library. |
+| FR-4 | Users must be able to monitor and control their setup from a device on the home network, with no internet connection. | They can view readings and change how parts and rules are configured. |
 | FR-5 | The hub must be the only route between user devices and parts. | All user access goes through one app. |
 | FR-7 | The app must require authorization before giving access to a home. | Local access may require a four-digit PIN set on the hub. |
-| FR-8 | Users must be able to see which parts each automation uses and which rules it holds. | The app should show what each automation does in plain language, and should keep an activity log of what each automation did and when. |
-| FR-9 | Every control must declare a usual value, where it goes when nothing acts on it. | A part Mitty cannot hear counts as unknown. Rules that ask for something stop counting, and Safeguards stay in force. A bud keeps running the rules for its parts when it loses its hub. A part can declare hardware limits that no rule or person can override. |
-| FR-10 | Parts must communicate with their bud through a library of standard types. | Each type defines the members any part must provide to fill it, independent of the hardware used. A type may define optional members, and a part may offer extensions beyond its type. |
-| FR-11 | Modders must be able to make their own hardware compatible by implementing an existing type. | This should work through an open, documented standard and API. Generic types should cover hardware that no other type does. The modding layer should stay hidden from users unless they choose to see it. |
+| FR-8 | Users must be able to see which parts each automation uses and which rules it holds. | The app should show what each automation does in plain language and keep an activity log of what it did and when. |
+| FR-9 | Every control must declare a usual value, where it goes when nothing acts on it. | A part Mitty cannot hear counts as unknown. A bud keeps running the rules for its parts when it loses its hub. A part can declare hardware limits that no rule or person can override. |
+| FR-10 | Parts must communicate with their bud through a library of standard types. | Each type defines the members a part must provide, independent of the hardware used. A type may define optional members, and a part may offer extensions beyond its type. |
+| FR-11 | Modders must be able to make their own hardware compatible by implementing an existing type. | This should work through an open, documented standard and API. Generic types should cover hardware that no other type does. The modding layer should stay hidden unless a user chooses to see it. |
 
 ## Performance targets
 
@@ -68,12 +66,12 @@ A **builder** assembles parts and writes rules. A **modder** makes their own har
 | ID | Requirement |
 | --- | --- |
 | UD-1 | Documentation must be published online. For builders it covers general use and troubleshooting. For modders it covers advanced setup and a reference for the API and the open part standard. It should be easy to reach from the app, and a hardware unit may carry a QR code that links to its own page. |
-| UD-2 | Builders must be able to learn the app by exploring it. Documentation supplements a well-designed interface. |
+| UD-2 | Builders must be able to learn the app by exploring it. Documentation supplements the interface. |
 
 ## Constraints
 
 - Mitty must work with no internet connection, from first setup onward.
-- The design should favor common, low-cost parts so that the system stays affordable.
+- The design should favor common, low-cost parts.
 - The hub serves the dashboard itself, so users install nothing.
 - The API and the part standard should be versioned so that an update does not break an existing setup.
 - Third-party libraries must carry licenses that permit an open release.
