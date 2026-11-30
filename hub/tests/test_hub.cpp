@@ -173,6 +173,22 @@ int main() {
         CHECK(!r.part("plant-pump").reported.has_value());
     });
 
+    test("reconnected bud reports fresh readings and known actor state", [] {
+        Rig r; r.up(25, 60);
+        r.hub.setBudOnline("windowsill", false);
+        Snapshot s = r.hub.snapshot();
+        CHECK(!readingOf(s.parts[0], &s.buds[0], s.nowMs).known);
+        CHECK(!r.part("plant-pump").reported.has_value());
+        r.advance(1000);
+        r.up(40, 70);
+        s = r.hub.snapshot();
+        Reading x = readingOf(s.parts[0], &s.buds[0], s.nowMs);
+        CHECK(x.known);
+        CHECK(x.value == 40);
+        CHECK(r.part("plant-pump").reported.has_value());
+        CHECK(r.on().ok);
+    });
+
     test("pending commands fail when the bud goes offline", [] {
         Rig r; r.up();
         CommandResult c = r.on();
