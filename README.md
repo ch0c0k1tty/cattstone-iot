@@ -2,7 +2,7 @@
 
 An accessible, local-first home automation system.
 
-Mitty is in development, with the MVP due by June 2027. Try the [live prototype](https://mitty-mockup.vercel.app/).
+Mitty is in development, with the MVP due by June 2027. Try the [live mockup](https://mitty-mockup.vercel.app/).
 
 ## Overview
 
@@ -55,14 +55,24 @@ A bud is a small battery- or USB-powered microcontroller with sockets for parts.
 
 Each bud runs the rules for its own outputs and enforces their safeguards, even when the hub is unreachable. A reading Mitty hasn't heard recently counts as unknown. When an output loses what it depends on, it falls back to its usual value, such as off or closed. Battery-powered buds sleep between readings.
 
-## Wireframes
+## Mockup
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/wireframes-dark.png">
-  <img alt="Wireframes of the Automations and Parts screens" src="docs/images/wireframes.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mockup-automations-dark.png">
+  <img alt="The Automations screen of the mockup, showing the three rules of the Water fern automation" src="docs/images/mockup-automations.png">
 </picture>
 
-The [live prototype](https://mitty-mockup.vercel.app/) runs the real rule model against a simulated hub and a sample household of two buds, eleven parts and five automations. Its Simulator panel lets you change readings, press buttons, unplug parts, take the hub offline and move the clock.
+<details>
+<summary>Show in the other theme</summary>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mockup-automations.png">
+  <img alt="The Automations screen of the mockup, in the other theme" src="docs/images/mockup-automations-dark.png">
+</picture>
+</details>
+
+The Automations screen lists the household's routines on the left and the rules of the selected automation on the right. In Water fern, a safeguard stops the pump while the tank is low, a schedule waters the fern when its soil is dry, and an alert asks for a refill. Below them, Add a rule offers a starting sentence for each kind of rule.
+
+The [live mockup](https://mitty-mockup.vercel.app/) runs the real rule model against a simulated hub and a sample household of two buds, eleven parts and five automations. Its Simulator panel lets you change readings, press buttons, unplug parts, take the hub offline and move the clock.
 
 ## Tech stack
 
