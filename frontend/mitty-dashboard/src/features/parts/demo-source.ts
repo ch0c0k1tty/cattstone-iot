@@ -1,4 +1,4 @@
-import type { HistoryPoint, PartsDataSource, PartsSnapshot, ReadingValue } from "./types";
+import type { HistoryPoint, PartsDataSource, PartsSnapshot, ReadingValue } from "./types.ts";
 
 const now = Date.now();
 const history = (values: number[], minutesApart = 15): HistoryPoint[] => values.map((value, i) => ({

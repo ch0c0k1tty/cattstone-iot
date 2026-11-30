@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PartsDataSource, PartsSnapshot, ReadingValue } from "./types";
+import type { PartsDataSource, PartsSnapshot, ReadingValue } from "./types.ts";
 
 export function useParts(source: PartsDataSource, refreshMs = 5_000) {
   const [data, setData] = useState<PartsSnapshot | null>(null);

@@ -5,16 +5,16 @@ import {
   Thermometer,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
+import { Input } from "@/components/ui/input.tsx";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 
-import { createDemoPartsSource } from "@/features/parts/demo-source";
-import { useParts } from "@/features/parts/use-parts";
-import type { ConnectionStatus, Metric, Part, PartsDataSource, PartsSnapshot, ReadingValue } from "@/features/parts/types";
+import { createDemoPartsSource } from "@/features/parts/demo-source.ts";
+import { useParts } from "@/features/parts/use-parts.ts";
+import type { ConnectionStatus, Metric, Part, PartsDataSource, PartsSnapshot, ReadingValue } from "@/features/parts/types.ts";
 
-import { Render } from "@/lib/renders";
+import { Render } from "@/lib/renders.tsx";
 
 // Stable instance: swapping this prop is all that's needed to connect a real provider.
 const demoSource = createDemoPartsSource();
