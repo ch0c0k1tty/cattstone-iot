@@ -938,11 +938,15 @@ class MockHubManager {
     }
   }
 
+  // Only an open command can be refused; a late REFUSE must not undo one
+  // that was already applied. The refused value stops being desired.
   void OnRefuse(const Message& m) {
     for (std::size_t i = 0; i < pending_.size(); ++i) {
-      if (pending_[i].counter == m.ref_counter) {
-        pending_[i].state = CommandState::kRefused;
-        pending_[i].refuse_reason = m.reason;
+      PendingCommand& p = pending_[i];
+      if (p.counter == m.ref_counter && Open(p)) {
+        p.state = CommandState::kRefused;
+        p.refuse_reason = m.reason;
+        RecomputeDesired(p.component, p.member);
       }
     }
   }
