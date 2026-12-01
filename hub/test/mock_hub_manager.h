@@ -569,20 +569,20 @@ class MockHubManager {
       ++dropped_reflected_;
       return;
     }
-    if (m.type == MessageType::kAck) {
-      OnAck(m);
-      return;
-    }
-    if (m.type == MessageType::kRefuse) {
-      OnRefuse(m);
-      return;
-    }
-
-    if (have_counter_ && m.counter < highest_counter_) {
-      Refuse(m.counter, RefuseReason::kDuplicateOrOutdated);
-      return;
-    }
-    if (have_counter_ && m.counter == highest_counter_) {
+    // The counter rule covers every frame, ACK and REFUSE included, so a
+    // replayed old reply cannot refresh the link or change a command.
+    // Stale replies are dropped silently: answering a reply could loop.
+    const bool reply =
+        m.type == MessageType::kAck || m.type == MessageType::kRefuse;
+    if (have_counter_ && m.counter <= highest_counter_) {
+      if (reply) {
+        ++stale_replies_ignored_;
+        return;
+      }
+      if (m.counter < highest_counter_) {
+        Refuse(m.counter, RefuseReason::kDuplicateOrOutdated);
+        return;
+      }
       ++duplicates_ignored_;
       if (AckRequired(m)) Ack(m.counter);
       return;
@@ -591,6 +591,14 @@ class MockHubManager {
     have_counter_ = true;
     connected_ = true;
     last_heard_ms_ = now_ms_;
+    if (m.type == MessageType::kAck) {
+      OnAck(m);
+      return;
+    }
+    if (m.type == MessageType::kRefuse) {
+      OnRefuse(m);
+      return;
+    }
     received_.push_back(m);
     Dispatch(m);
   }
@@ -749,6 +757,7 @@ class MockHubManager {
   const std::vector<Message>& moments() const { return moments_; }
 
   int duplicates_ignored() const { return duplicates_ignored_; }
+  int stale_replies_ignored() const { return stale_replies_ignored_; }
   int dropped_bad_tag() const { return dropped_bad_tag_; }
   int dropped_reflected() const { return dropped_reflected_; }
   int ignored_unpaired() const { return ignored_unpaired_; }
@@ -868,16 +877,55 @@ class MockHubManager {
     if (AckRequired(m)) Ack(m.counter);
   }
 
-  void OnApplied(const Message& m) {
-    reported_[Key(m.component, m.member)] = m.value;
-    for (std::size_t i = 0; i < pending_.size(); ++i) {
-      PendingCommand& p = pending_[i];
-      const bool open = p.state == CommandState::kPending ||
-                        p.state == CommandState::kAcknowledged;
-      if (open && p.component == m.component && p.member == m.member) {
-        p.state = CommandState::kApplied;
+  static bool Open(const PendingCommand& p) {
+    return p.state == CommandState::kPending ||
+           p.state == CommandState::kAcknowledged;
+  }
+
+  // Desired follows the newest open command; with none open it falls back
+  // to what the bud last reported, so a refused or failed value is not kept.
+  void RecomputeDesired(uint16_t component, uint8_t member) {
+    const uint32_t key = Key(component, member);
+    for (std::size_t i = pending_.size(); i-- > 0;) {
+      const PendingCommand& p = pending_[i];
+      if (Open(p) && p.component == component && p.member == member) {
+        desired_[key] = p.desired;
+        return;
       }
     }
+    const auto reported = reported_.find(key);
+    if (reported != reported_.end() &&
+        reported->second.type != ValueType::kUnknown) {
+      desired_[key] = reported->second;
+    } else {
+      desired_.erase(key);
+    }
+  }
+
+  // APPLIED carries no reference counter, so it confirms only the open
+  // commands that asked for the reported value. If none did, the bud drove
+  // the hardware somewhere the hub did not ask for, and every open command
+  // for that member has failed.
+  void OnApplied(const Message& m) {
+    reported_[Key(m.component, m.member)] = m.value;
+    bool matched = false;
+    for (std::size_t i = 0; i < pending_.size(); ++i) {
+      PendingCommand& p = pending_[i];
+      if (Open(p) && p.component == m.component && p.member == m.member &&
+          p.desired == m.value) {
+        p.state = CommandState::kApplied;
+        matched = true;
+      }
+    }
+    if (!matched) {
+      for (std::size_t i = 0; i < pending_.size(); ++i) {
+        PendingCommand& p = pending_[i];
+        if (Open(p) && p.component == m.component && p.member == m.member) {
+          p.state = CommandState::kFailed;
+        }
+      }
+    }
+    RecomputeDesired(m.component, m.member);
     if (AckRequired(m)) Ack(m.counter);
   }
 
@@ -888,19 +936,19 @@ class MockHubManager {
         pending_[i].state = CommandState::kAcknowledged;
       }
     }
-    connected_ = true;
-    last_heard_ms_ = now_ms_;
   }
 
+  // Only an open command can be refused; a late REFUSE must not undo one
+  // that was already applied. The refused value stops being desired.
   void OnRefuse(const Message& m) {
     for (std::size_t i = 0; i < pending_.size(); ++i) {
-      if (pending_[i].counter == m.ref_counter) {
-        pending_[i].state = CommandState::kRefused;
-        pending_[i].refuse_reason = m.reason;
+      PendingCommand& p = pending_[i];
+      if (p.counter == m.ref_counter && Open(p)) {
+        p.state = CommandState::kRefused;
+        p.refuse_reason = m.reason;
+        RecomputeDesired(p.component, p.member);
       }
     }
-    connected_ = true;
-    last_heard_ms_ = now_ms_;
   }
 
   MockCodec codec_;
@@ -932,6 +980,7 @@ class MockHubManager {
   std::vector<HubFault> faults_;
 
   int duplicates_ignored_ = 0;
+  int stale_replies_ignored_ = 0;
   int dropped_bad_tag_ = 0;
   int dropped_reflected_ = 0;
   int ignored_unpaired_ = 0;
