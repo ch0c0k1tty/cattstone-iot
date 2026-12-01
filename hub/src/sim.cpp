@@ -8,6 +8,7 @@ namespace mitty {
 void SimulatedBud::sendOutput(const OutputRequest& request) {
     std::lock_guard<std::mutex> lock(mu_);
     if (!online_) return;  // messages to an offline bud are lost
+    if (dropOutputs_ > 0) { --dropOutputs_; return; }  // simulated radio loss
     inbox_.push_back({request, 0});
 }
 
@@ -16,6 +17,14 @@ std::string SimulatedBud::apply(const Json& body) {
     if (auto v = body.getNumber("tankLevel")) { if (!std::isfinite(*v)) return "tankLevel must be a number."; tank_ = *v; }
     if (auto v = body.getNumber("soilMoisture")) { if (!std::isfinite(*v)) return "soilMoisture must be a number."; soil_ = *v; }
     if (auto v = body.getBool("online")) online_ = *v;
+    if (auto v = body.getNumber("confirmDelayMs")) {
+        if (!std::isfinite(*v) || *v < 0 || *v > kMaxConfirmDelayMs) return "confirmDelayMs must be 0 to 60000.";
+        confirmDelayMs_ = static_cast<int64_t>(*v);
+    }
+    if (auto v = body.getNumber("dropOutputs")) {
+        if (!std::isfinite(*v) || *v < 0 || *v > 100) return "dropOutputs must be 0 to 100.";
+        dropOutputs_ = static_cast<int>(*v);
+    }
     return "";
 }
 
@@ -38,7 +47,7 @@ void SimulatedBud::step(Hub& hub, int64_t nowMs) {
             if (!announcedOnline_) { reports.push_back({"plant-pump", pumpOn_ ? "on" : "off", ""}); announcedOnline_ = true; }
 
             for (auto it = inbox_.begin(); it != inbox_.end();) {
-                if (it->dueMs == 0) it->dueMs = nowMs + kConfirmDelayMs;
+                if (it->dueMs == 0) it->dueMs = nowMs + confirmDelayMs_;
                 if (nowMs < it->dueMs) { ++it; continue; }
                 const OutputRequest& r = it->request;
                 if (r.expiresAtMs <= nowMs) { it = inbox_.erase(it); continue; }  // too late to start

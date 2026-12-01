@@ -49,7 +49,7 @@ const clone = <T,>(value: T): T => structuredClone(value);
 
 /** In-memory demo only. No hardware commands are sent. */
 export function createDemoPartsSource(): PartsDataSource {
-  let data = clone(seed);
+  const data = clone(seed);
   return {
     async getSnapshot() { return clone(data); },
     async setControl(partId: string, metricId: string, value: ReadingValue) {

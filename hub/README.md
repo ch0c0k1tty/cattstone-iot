@@ -12,11 +12,11 @@ ctest --test-dir build --output-on-failure
 ```
 
 No third-party libraries are needed. You need a C++17 compiler, CMake 3.16+, and Linux or macOS.
-(The code was built and tested with `g++` directly. Please run the CMake build once to confirm `CMakeLists.txt`.)
+GitHub Actions runs the same build and tests on every push that changes `hub/` (`.github/workflows/hub-ci.yml`).
 
 ## Run with the dashboard
 
-1. Build the dashboard in hub mode (see `../../Downloads/mitty-hub-and-dashboard/INTEGRATION.md`). That creates `frontend/mitty-dashboard/dist`.
+1. Build the dashboard in hub mode: `cd frontend/mitty-dashboard && npm ci && npm run build:hub`. That creates `frontend/mitty-dashboard/dist`.
 2. Start the hub:
 
 ```bash
@@ -28,6 +28,31 @@ echo "$MITTY_TOKEN"     # you will paste this into the dashboard once
 3. Open http://127.0.0.1:8080 and paste the token.
 
 Without `--static-dir` the hub serves only the API. The dashboard files are public; every `/api/` call needs the token.
+
+## How the dashboard authenticates
+
+- The hub reads one shared secret from the `MITTY_TOKEN` environment variable at startup and refuses to start if it is shorter than 16 characters.
+- Every `/api/` and `/dev/` request needs `Authorization: Bearer <token>`. Only `GET /health` and the dashboard's static files are public.
+- The dashboard asks for the token once on its sign-in screen and keeps it in the tab's `sessionStorage`, so closing the tab signs you out. It never puts the token in a URL.
+- Never commit a token. Generate one per machine (see above) and set it in your shell or your IDE's run configuration.
+- The hub binds to `127.0.0.1` by default and has no TLS yet, so keep it on loopback until protected LAN access exists.
+
+## Simulated bud
+
+`POST /dev/sim` (only with `--dev`) changes the simulated bud. Fields are optional:
+
+| Field | Effect |
+|---|---|
+| `soilMoisture`, `tankLevel` | Set the simulated readings (percent). |
+| `online` | `false` disconnects the bud; `true` reconnects it. |
+| `confirmDelayMs` | Delay output reports by 0 to 60000 ms (default 200). |
+| `dropOutputs` | Lose the next 0 to 100 output requests, as if the radio dropped them. |
+
+`scripts/sim-demo.sh` drives a running hub through a normal run, a slow confirmation, a dropped output, a low tank, and a disconnect:
+
+```bash
+MITTY_TOKEN="$MITTY_TOKEN" hub/scripts/sim-demo.sh http://127.0.0.1:8080
+```
 
 ## Options
 
@@ -63,8 +88,9 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 | `src/http.*` | Small HTTP server |
 | `src/static_site.*` | Serves the dashboard `dist` folder safely |
 | `src/sim.*` | Simulated bud (replace with BLE transport later) |
+| `scripts/sim-demo.sh` | Drives the simulated bud through its failure cases |
 | `src/json.*` | Small JSON reader/writer |
-| `tests/test_hub.cpp` | 143 checks, no framework needed |
+| `tests/test_hub.cpp` | 157 checks, no framework needed |
 
 ## Not done yet
 

@@ -1,0 +1,22 @@
+name: Hub build and test
+
+on:
+  push:
+    paths: ["hub/**", ".github/workflows/hub-ci.yml"]
+  pull_request:
+    paths: ["hub/**", ".github/workflows/hub-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S hub -B hub/build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build hub/build --parallel
+      - name: Test
+        run: ctest --test-dir hub/build --output-on-failure
