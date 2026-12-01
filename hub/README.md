@@ -64,6 +64,7 @@ MITTY_TOKEN="$MITTY_TOKEN" hub/scripts/sim-demo.sh http://127.0.0.1:8080
 | `--port <n>` | Default 8080. |
 | `--bind <ipv4>` | Default 127.0.0.1. Anything else exposes the hub on your network without TLS. |
 | `--watering-interval-seconds <n>` | Default 1800. |
+| `--demo-fixed-tank` | **Demo only**, for hardware with no tank sensor. While the bud is online, the hub reports a fixed 50% tank level and ignores tank readings. It cannot detect an empty tank, so the pump (including automatic watering) can run dry. Watch the water level. |
 
 Try the simulation (the token goes in a header, never in the URL):
 
@@ -90,7 +91,7 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 | `src/sim.*` | Simulated bud (replace with BLE transport later) |
 | `scripts/sim-demo.sh` | Drives the simulated bud through its failure cases |
 | `src/json.*` | Small JSON reader/writer |
-| `tests/test_hub.cpp` | 157 checks, no framework needed |
+| `tests/test_hub.cpp` | 166 checks, no framework needed |
 
 ## Not done yet
 

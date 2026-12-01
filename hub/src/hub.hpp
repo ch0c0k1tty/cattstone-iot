@@ -122,6 +122,10 @@ struct WateringConfig {
     double tankLowBelowPercent = 15;
     int runSeconds = 10;
     int commandTtlSeconds = 15;
+    // DEMO ONLY, for hardware with no tank sensor. The hub makes up the tank level
+    // while the bud is online, so it cannot detect an empty tank.
+    bool demoFixedTank = false;
+    double demoTankPercent = 50;
 };
 
 struct HubInfo {
@@ -193,6 +197,7 @@ private:
     void sendLocked(const Part& pump, const Command& cmd);
     void logLocked(const std::string& type, const std::string& partId, const std::string& message);
     void enforceSafetyLocked();
+    void applyDemoTankLocked();
     void expireCommandsLocked();
     void recordSensorLocked(const Part& sensor, bool known);
     void recordActorLocked(const Part& actor, const std::string& state, const std::string& source);

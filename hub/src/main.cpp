@@ -27,7 +27,8 @@ static void usage() {
         "  --dev                          enable POST /dev/sim for changing simulated readings\n"
         "  --port <n>                     default 8080\n"
         "  --bind <ipv4>                  default 127.0.0.1 (this computer only)\n"
-        "  --watering-interval-seconds <n> default 1800\n";
+        "  --watering-interval-seconds <n> default 1800\n"
+        "  --demo-fixed-tank              DEMO ONLY: fake the tank level (no dry-run protection)\n";
 }
 
 static bool isApiPath(const std::string& p) {
@@ -35,7 +36,7 @@ static bool isApiPath(const std::string& p) {
 }
 
 int main(int argc, char** argv) {
-    bool sim = false, dev = false;
+    bool sim = false, dev = false, demoFixedTank = false;
     int port = 8080;
     std::string bind = "127.0.0.1";
     std::string staticDir;
@@ -49,6 +50,7 @@ int main(int argc, char** argv) {
         };
         if (a == "--sim") sim = true;
         else if (a == "--dev") dev = true;
+        else if (a == "--demo-fixed-tank") demoFixedTank = true;
         else if (a == "--port") port = std::atoi(next("--port"));
         else if (a == "--bind") bind = next("--bind");
         else if (a == "--static-dir") staticDir = next("--static-dir");
@@ -76,6 +78,10 @@ int main(int argc, char** argv) {
     SimulatedBud bud("windowsill");
     WateringConfig watering;
     watering.intervalMs = intervalSeconds * 1000;
+    watering.demoFixedTank = demoFixedTank;
+    if (demoFixedTank)
+        std::cerr << "WARNING: --demo-fixed-tank is on. The tank level is not measured, so the hub cannot\n"
+                     "stop the pump running dry. This includes automatic watering. Watch the water.\n";
     Hub hub(clock, bud, watering);
     hub.loadDemoHousehold();
 
