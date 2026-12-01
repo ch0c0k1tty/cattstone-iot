@@ -1,4 +1,5 @@
-// Mitty hub MVP. Runs the hub with a simulated bud, a local HTTP API, and the dashboard.
+// Mitty hub MVP. Runs the hub with a simulated bud or a real bud over BLE, a local HTTP API,
+// and the dashboard.
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -7,8 +8,12 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "api.hpp"
+#include "ble_linux.h"
+#include "bud_frame.h"
+#include "bud_session.h"
 #include "hub.hpp"
 #include "http.hpp"
 #include "sim.hpp"
@@ -22,7 +27,10 @@ static void onSignal(int) { g_stop = true; }
 static void usage() {
     std::cerr <<
         "Usage: MITTY_TOKEN=<secret, 16+ chars> mitty-hub --sim [options]\n"
-        "  --sim                          use the simulated bud (the BLE transport is not built yet)\n"
+        "       MITTY_TOKEN=... MITTY_BUD_KEY=<hex> mitty-hub --ble <AA:BB:CC:DD:EE:FF> [options]\n"
+        "  --sim                          use the simulated bud\n"
+        "  --ble <address>                connect to a real bud over Bluetooth LE (Linux only)\n"
+        "  --ble-random-address           the bud's address is random, not public\n"
         "  --static-dir <path>            serve the built dashboard (the dashboard's dist folder)\n"
         "  --dev                          enable POST /dev/sim for changing simulated readings\n"
         "  --port <n>                     default 8080\n"
@@ -36,7 +44,8 @@ static bool isApiPath(const std::string& p) {
 }
 
 int main(int argc, char** argv) {
-    bool sim = false, dev = false, demoFixedTank = false;
+    bool sim = false, dev = false, demoFixedTank = false, bleRandom = false;
+    std::string bleAddress;
     int port = 8080;
     std::string bind = "127.0.0.1";
     std::string staticDir;
@@ -49,6 +58,8 @@ int main(int argc, char** argv) {
             return argv[++i];
         };
         if (a == "--sim") sim = true;
+        else if (a == "--ble") bleAddress = next("--ble");
+        else if (a == "--ble-random-address") bleRandom = true;
         else if (a == "--dev") dev = true;
         else if (a == "--demo-fixed-tank") demoFixedTank = true;
         else if (a == "--port") port = std::atoi(next("--port"));
@@ -64,7 +75,17 @@ int main(int argc, char** argv) {
         std::cerr << "Set MITTY_TOKEN to a secret of at least 16 characters.\n";
         return 2;
     }
-    if (!sim) { std::cerr << "The BLE transport is not implemented yet. Run with --sim.\n"; usage(); return 2; }
+    const bool ble = !bleAddress.empty();
+    if (sim == ble) { std::cerr << "Choose one bud: --sim or --ble <address>.\n"; usage(); return 2; }
+    if (dev && !sim) { std::cerr << "--dev only works with --sim.\n"; return 2; }
+    std::vector<uint8_t> budKey;
+    if (ble) {
+        const char* keyEnv = std::getenv("MITTY_BUD_KEY");
+        if (!keyEnv || !bud::ParseHexKey(keyEnv, &budKey)) {
+            std::cerr << "Set MITTY_BUD_KEY to the bud's key in hex, such as 00112233445566778899aabbccddeeff.\n";
+            return 2;
+        }
+    }
     if (dev && bind != "127.0.0.1") { std::cerr << "--dev is only allowed when bound to 127.0.0.1.\n"; return 2; }
     if (port < 0 || port > 65535 || intervalSeconds < 1) { std::cerr << "Invalid port or interval.\n"; return 2; }
 
@@ -75,17 +96,27 @@ int main(int argc, char** argv) {
     }
 
     SystemClock clock;
-    SimulatedBud bud("windowsill");
+    SimulatedBud simBud("windowsill");
+    BudSessionConfig sessionConfig;
+    sessionConfig.key = budKey;
+    // Start the hub's frame counter from the clock so it keeps rising across restarts.
+    BudSession session(sessionConfig, static_cast<uint32_t>(clock.nowMs() / 100));
+    ble::LinkOptions linkOptions;
+    linkOptions.address = bleAddress;
+    linkOptions.random_address = bleRandom;
+    ble::BleLink link(linkOptions, &session);
+    session.SetLink(&link);
+    BudTransport& transport = ble ? static_cast<BudTransport&>(session) : simBud;
     WateringConfig watering;
     watering.intervalMs = intervalSeconds * 1000;
     watering.demoFixedTank = demoFixedTank;
     if (demoFixedTank)
         std::cerr << "WARNING: --demo-fixed-tank is on. The tank level is not measured, so the hub cannot\n"
                      "stop the pump running dry. This includes automatic watering. Watch the water.\n";
-    Hub hub(clock, bud, watering);
+    Hub hub(clock, transport, watering);
     hub.loadDemoHousehold();
 
-    Api api(hub, tokenEnv, dev ? static_cast<DevControls*>(&bud) : nullptr);
+    Api api(hub, tokenEnv, dev ? static_cast<DevControls*>(&simBud) : nullptr);
     HttpServer server;
     std::string error;
     auto handler = [&api, &site](const HttpRequest& r) {
@@ -97,19 +128,30 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    if (ble) {
+        std::string bleError;
+        if (!link.Start(&bleError)) {
+            std::cerr << bleError << "\n";
+            server.stop();
+            return 1;
+        }
+    }
+
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
     std::cout << "Mitty hub listening on http://" << bind << ":" << server.port()
-              << " (simulated bud" << (dev ? ", dev controls on" : "")
+              << (ble ? " (bud " + bleAddress + " over BLE" : std::string(" (simulated bud")) << (dev ? ", dev controls on" : "")
               << (site ? ", dashboard on" : ", no dashboard") << ")" << std::endl;
 
     while (!g_stop) {
-        bud.step(hub, clock.nowMs());
+        if (ble) session.Step(hub, clock.nowMs());
+        else simBud.step(hub, clock.nowMs());
         hub.tick();
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        std::this_thread::sleep_for(std::chrono::milliseconds(ble ? 100 : 500));
     }
 
     std::cout << "Shutting down." << std::endl;
+    link.Stop();
     server.stop();
     return 0;
 }
