@@ -17,7 +17,8 @@ add_library(hubcore
         src/api.cpp
         src/http.cpp
         src/static_site.cpp
-        src/sim.cpp)
+        src/sim.cpp
+        src/bud_frame.cc)
 target_include_directories(hubcore PUBLIC src)
 target_link_libraries(hubcore PUBLIC Threads::Threads)
 
@@ -28,6 +29,10 @@ enable_testing()
 add_executable(hub-tests tests/test_hub.cpp)
 target_link_libraries(hub-tests PRIVATE hubcore)
 add_test(NAME hub-tests COMMAND hub-tests)
+
+add_executable(bud-frame-test tests/bud_frame_test.cc)
+target_link_libraries(bud-frame-test PRIVATE hubcore)
+add_test(NAME bud-frame-test COMMAND bud-frame-test)
 
 # --- React dashboard (optional) -------------------------------------------
 set(MITTY_DASHBOARD_DIR "${CMAKE_SOURCE_DIR}/../frontend/mitty-dashboard"
