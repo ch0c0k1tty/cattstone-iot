@@ -78,6 +78,33 @@ static HttpRequest authedGet(const std::string& path, const std::string& query =
 }
 
 int main() {
+    test("demo tank value is opt-in, labeled, and needs an online bud", [] {
+        Rig normal;
+        normal.hub.setBudOnline("windowsill", true);
+        CHECK(!normal.on().ok);  // no tank reading, so the pump stays blocked
+
+        WateringConfig c;
+        c.demoFixedTank = true;
+        Rig r(c);
+        CHECK(!r.on().ok);  // bud offline
+        r.hub.setBudOnline("windowsill", true);
+        CHECK(r.part("tank").value == 50);
+        CHECK(r.part("tank").name.find("demo") != std::string::npos);
+        r.hub.onReading("tank", 5);  // ignored in demo mode
+        CHECK(r.part("tank").value == 50);
+        r.advance(11 * 60 * 1000);
+        r.hub.tick();
+        Snapshot s = r.hub.snapshot();
+        CHECK(readingOf(r.part("tank"), &s.buds[0], s.nowMs).known);
+        bool warned = false;
+        for (const auto& f : s.faults) if (f.id == "tank-demo") warned = true;
+        CHECK(warned);
+        CHECK(r.on().ok);
+        r.hub.setBudOnline("windowsill", false);
+        s = r.hub.snapshot();
+        CHECK(!readingOf(r.part("tank"), &s.buds[0], s.nowMs).known);
+    });
+
     test("readings are unknown until a bud reports", [] {
         Rig r;
         Reading x = readingOf(r.part("fern-soil"), nullptr, r.clock.t);
