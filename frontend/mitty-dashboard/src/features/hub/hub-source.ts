@@ -152,7 +152,7 @@ export function createHubPartsSource(baseUrl = ""): PartsDataSource {
       throw new HubAuthError();
     }
     const text = await response.text();
-    let body = null as ParsedBody;
+    let body: ParsedBody;
     try {
       body = text ? JSON.parse(text) : null;
     } catch {
