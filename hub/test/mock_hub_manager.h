@@ -569,20 +569,20 @@ class MockHubManager {
       ++dropped_reflected_;
       return;
     }
-    if (m.type == MessageType::kAck) {
-      OnAck(m);
-      return;
-    }
-    if (m.type == MessageType::kRefuse) {
-      OnRefuse(m);
-      return;
-    }
-
-    if (have_counter_ && m.counter < highest_counter_) {
-      Refuse(m.counter, RefuseReason::kDuplicateOrOutdated);
-      return;
-    }
-    if (have_counter_ && m.counter == highest_counter_) {
+    // The counter rule covers every frame, ACK and REFUSE included, so a
+    // replayed old reply cannot refresh the link or change a command.
+    // Stale replies are dropped silently: answering a reply could loop.
+    const bool reply =
+        m.type == MessageType::kAck || m.type == MessageType::kRefuse;
+    if (have_counter_ && m.counter <= highest_counter_) {
+      if (reply) {
+        ++stale_replies_ignored_;
+        return;
+      }
+      if (m.counter < highest_counter_) {
+        Refuse(m.counter, RefuseReason::kDuplicateOrOutdated);
+        return;
+      }
       ++duplicates_ignored_;
       if (AckRequired(m)) Ack(m.counter);
       return;
@@ -591,6 +591,14 @@ class MockHubManager {
     have_counter_ = true;
     connected_ = true;
     last_heard_ms_ = now_ms_;
+    if (m.type == MessageType::kAck) {
+      OnAck(m);
+      return;
+    }
+    if (m.type == MessageType::kRefuse) {
+      OnRefuse(m);
+      return;
+    }
     received_.push_back(m);
     Dispatch(m);
   }
@@ -749,6 +757,7 @@ class MockHubManager {
   const std::vector<Message>& moments() const { return moments_; }
 
   int duplicates_ignored() const { return duplicates_ignored_; }
+  int stale_replies_ignored() const { return stale_replies_ignored_; }
   int dropped_bad_tag() const { return dropped_bad_tag_; }
   int dropped_reflected() const { return dropped_reflected_; }
   int ignored_unpaired() const { return ignored_unpaired_; }
@@ -927,8 +936,6 @@ class MockHubManager {
         pending_[i].state = CommandState::kAcknowledged;
       }
     }
-    connected_ = true;
-    last_heard_ms_ = now_ms_;
   }
 
   void OnRefuse(const Message& m) {
@@ -938,8 +945,6 @@ class MockHubManager {
         pending_[i].refuse_reason = m.reason;
       }
     }
-    connected_ = true;
-    last_heard_ms_ = now_ms_;
   }
 
   MockCodec codec_;
@@ -971,6 +976,7 @@ class MockHubManager {
   std::vector<HubFault> faults_;
 
   int duplicates_ignored_ = 0;
+  int stale_replies_ignored_ = 0;
   int dropped_bad_tag_ = 0;
   int dropped_reflected_ = 0;
   int ignored_unpaired_ = 0;
