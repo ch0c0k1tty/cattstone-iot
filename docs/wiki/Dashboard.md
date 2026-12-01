@@ -1,6 +1,8 @@
 # Dashboard
 
-The sentence on screen is the rule. The dashboard runs today in the [live prototype](https://mitty-mockup.vercel.app/), built with React and TypeScript.
+The sentence on screen is the rule.
+
+The design on this page runs in full in the [live mockup](https://mitty-mockup.vercel.app/), against a simulated hub. The dashboard itself lives in [`frontend/mitty-dashboard`](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/frontend/mitty-dashboard) and is built with React and TypeScript. So far it has the Parts screen, which shows demo data or, in hub mode, connects to the [hub prototype](Hub#the-prototype) once the person signs in.
 
 ## Screens
 
@@ -11,7 +13,10 @@ The sentence on screen is the rule. The dashboard runs today in the [live protot
 
 A **routine** groups parts and automations on screen, under a name such as "Balcony garden".
 
-![Wireframes of the Automations and Parts screens](https://raw.githubusercontent.com/ch0c0k1tty/cattstone-iot/main/docs/images/wireframes.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ch0c0k1tty/cattstone-iot/main/docs/images/mockup-automations-dark.png">
+  <img alt="The Automations screen of the mockup, showing the rules of the Water fern automation" src="https://raw.githubusercontent.com/ch0c0k1tty/cattstone-iot/main/docs/images/mockup-automations.png">
+</picture>
 
 ## Building a rule
 
@@ -75,20 +80,6 @@ Every message is built from templates and appears on the card or control it conc
 | Two rules disagree | Question | "Conflicts with `Keep Fern light off.` Which should win?" |
 | A trigger sits on a bare threshold | Warning | "Readings near this value could trigger it over and over. Add `for at least`." |
 | A command is refused | Response | "Can't open *Basil valve* now: it has stopped reporting." |
-
-## Code layers
-
-Each layer depends only on the ones above it in this table. Paths are relative to the prototype's source.
-
-| Layer | Path | Role |
-| --- | --- | --- |
-| Model | `src/model/` | The text form, the rule tree, part types with their phrasebooks, and the household |
-| Hub | `src/hub/` | The simulated hub's step engine, which also runs save-time checks and evaluations |
-| Renderer | `src/render/` | Templates and phrasebooks that turn a rule tree into tokens |
-| Editor | `src/editor/` | Drafts, which are rule trees with gaps |
-| UI | `ui/` | React screens laid out from tokens, plus the store that holds dashboard state |
-
-The first three layers contain no UI code.
 
 ## Open work
 

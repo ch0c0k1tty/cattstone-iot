@@ -16,7 +16,7 @@ The app asks a person to sign in before it shows a home (FR-7). On the home netw
 
 A bud can be paired only during a short window that a person opens, either with the hub's button or from the dashboard after signing in.
 
-The [hub prototype](Hub#the-prototype) stands in for accounts with one shared token, read from the `MITTY_TOKEN` environment variable and required on every API request. It has no encrypted connection yet, so by default it listens only on the machine it runs on.
+The [hub prototype](Hub#the-prototype) stands in for accounts with one shared token, read from the `MITTY_TOKEN` environment variable and required on every API request. The dashboard asks for it once, on a sign-in screen. The prototype has no encrypted connection yet, so by default it listens only on the machine it runs on.
 
 ## Threat model
 
