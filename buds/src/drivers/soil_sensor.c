@@ -4,9 +4,9 @@
 
 #define SAMPLE_COUNT 20
 #define SAMPLE_GAP_MS 5
-// Readings further than this outside the calibration range are unknown. The wet
-// side is tighter: a wiring fault read about 495 mV, which must not count as
-// wet.
+// Readings further than this outside the calibration range are unknown.
+// The wet side is tighter: a wiring fault read about 495 mV, which must not
+// count as wet.
 #define WET_MARGIN_MILLIVOLTS 120
 #define DRY_MARGIN_MILLIVOLTS 300
 

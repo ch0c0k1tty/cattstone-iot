@@ -4,9 +4,9 @@
 // The bud advertises as "Mitty-Bud" and the hub connects to it. Once the hub
 // has subscribed it:
 //   - sends the soil moisture every few seconds as a READING (unknown if the
-//   sensor looks unplugged),
-//   - runs the pump when the hub sends a COMMAND, and reports the result with
-//   APPLIED,
+//     sensor looks unplugged),
+//   - runs the pump when the hub sends a COMMAND, and reports the
+//     result with APPLIED,
 //   - turns the pump off if the hub is lost.
 // Serial monitor at 115200 baud shows what is happening.
 
@@ -20,8 +20,8 @@ const uint16_t PUMP_TYPE = 2;
 const uint8_t MEMBER_MOISTURE = 1;  // soil sensor: moisture, in percent
 const uint8_t MEMBER_POWER = 1;     // pump: on or off
 
-// DEMO ONLY: a key written in the source is not secret. Real buds get their own
-// key at pairing.
+// DEMO ONLY: a key written in the source is not secret. Real buds get
+// their own key at pairing.
 const uint8_t DEMO_KEY[16] = {'m', 'i', 't', 't', 'y', '-', 'd', 'e',
                               'm', 'o', '-', 'k', 'e', 'y', '0', '1'};
 
@@ -106,8 +106,8 @@ void loop() {
     } else {
       Serial.println("unknown");
     }
-    // The reading is as old as the time spent sampling, which is short enough
-    // to call 0.
+    // The reading is as old as the time spent sampling, which is
+    // short enough to call 0.
     hubLink.sendReading(SOIL_COMPONENT, MEMBER_MOISTURE, reading.known,
                         reading.percent * 1000, 0);
   }

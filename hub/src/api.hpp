@@ -10,8 +10,8 @@
 
 namespace mitty {
 
-// Optional development hooks for the simulated bud. Never enabled on a real
-// deployment.
+// Optional development hooks for the simulated bud. Never enabled on a
+// real deployment.
 class DevControls {
  public:
   virtual ~DevControls() = default;

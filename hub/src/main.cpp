@@ -21,32 +21,26 @@
 
 using namespace mitty;
 
+// clang-format off
+constexpr char kUsage[] =
+    "Usage: MITTY_TOKEN=<secret, 16+ chars> mitty-hub --sim [options]\n"
+    "       MITTY_TOKEN=... MITTY_BUD_KEY=<hex> mitty-hub --ble <AA:BB:CC:DD:EE:FF> [options]\n"
+    "  --sim                          use the simulated bud\n"
+    "  --ble <address>                connect to a real bud over Bluetooth LE (Linux only)\n"
+    "  --ble-random-address           the bud's address is random, not public\n"
+    "  --static-dir <path>            serve the built dashboard (the dashboard's dist folder)\n"
+    "  --dev                          enable POST /dev/sim for changing simulated readings\n"
+    "  --data-dir <path>              keep automations in <path>/automations.json\n"
+    "  --port <n>                     default 8080\n"
+    "  --bind <ipv4>                  default 127.0.0.1 (this computer only)\n"
+    "  --watering-interval-seconds <n> default 1800\n"
+    "  --demo-fixed-tank              DEMO ONLY: fake the tank level (no dry-run protection)\n";
+// clang-format on
+
 static std::atomic<bool> g_stop{false};
 static void onSignal(int) { g_stop = true; }
 
-static void usage() {
-  std::cerr
-      << "Usage: MITTY_TOKEN=<secret, 16+ chars> mitty-hub --sim [options]\n"
-         "       MITTY_TOKEN=... MITTY_BUD_KEY=<hex> mitty-hub --ble "
-         "<AA:BB:CC:DD:EE:FF> [options]\n"
-         "  --sim                          use the simulated bud\n"
-         "  --ble <address>                connect to a real bud over "
-         "Bluetooth LE (Linux only)\n"
-         "  --ble-random-address           the bud's address is random, not "
-         "public\n"
-         "  --static-dir <path>            serve the built dashboard (the "
-         "dashboard's dist folder)\n"
-         "  --dev                          enable POST /dev/sim for changing "
-         "simulated readings\n"
-         "  --data-dir <path>              keep automations in "
-         "<path>/automations.json\n"
-         "  --port <n>                     default 8080\n"
-         "  --bind <ipv4>                  default 127.0.0.1 (this computer "
-         "only)\n"
-         "  --watering-interval-seconds <n> default 1800\n"
-         "  --demo-fixed-tank              DEMO ONLY: fake the tank level (no "
-         "dry-run protection)\n";
-}
+static void usage() { std::cerr << kUsage; }
 
 static bool isApiPath(const std::string& p) {
   return p == "/health" || p == "/api" || p == "/dev" ||
@@ -122,8 +116,8 @@ int main(int argc, char** argv) {
     const char* keyEnv = std::getenv("MITTY_BUD_KEY");
     if (!keyEnv || !bud::ParseHexKey(keyEnv, &budKey) ||
         budKey.size() != bud::kKeySize) {
-      std::cerr << "Set MITTY_BUD_KEY to the bud's 16-byte key as 32 hex "
-                   "digits, such as\n"
+      std::cerr << "Set MITTY_BUD_KEY to the bud's 16-byte key "
+                   "as 32 hex digits, such as\n"
                    "6d697474792d64656d6f2d6b65793031 for the demo bud.\n";
       return 2;
     }
@@ -150,8 +144,8 @@ int main(int argc, char** argv) {
   SimulatedBud simBud("windowsill");
   BudSessionConfig sessionConfig;
   sessionConfig.key = budKey;
-  // Start the hub's frame counter from the clock so it keeps rising across
-  // restarts.
+  // Start the hub's frame counter from the clock so it keeps
+  // rising across restarts.
   BudSession session(sessionConfig, static_cast<uint32_t>(clock.nowMs() / 100));
   ble::LinkOptions linkOptions;
   linkOptions.address = bleAddress;
@@ -163,10 +157,10 @@ int main(int argc, char** argv) {
   watering.intervalMs = intervalSeconds * 1000;
   watering.demoFixedTank = demoFixedTank;
   if (demoFixedTank)
-    std::cerr << "WARNING: --demo-fixed-tank is on. The tank level is not "
-                 "measured, so the hub cannot\n"
-                 "stop the pump running dry. This includes automatic watering. "
-                 "Watch the water.\n";
+    std::cerr << "WARNING: --demo-fixed-tank is on. "
+                 "The tank level is not measured, so the hub cannot\n"
+                 "stop the pump running dry. "
+                 "This includes automatic watering. Watch the water.\n";
   Hub hub(clock, transport, watering);
   hub.loadDemoHousehold();
 

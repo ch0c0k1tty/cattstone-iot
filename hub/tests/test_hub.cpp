@@ -102,8 +102,8 @@ static std::vector<RulePart> demoRuleParts() {
           {"plant-pump", false, "", "off", 30, "Plant pump"}};
 }
 
-// An automation "water-fern" holding the given rules (comma-separated JSON
-// objects).
+// An automation "water-fern" holding the given rules
+// (comma-separated JSON objects).
 static Json automationWith(const std::string& rules) {
   return *Json::parse(R"({"id":"water-fern","name":"Water fern","rules":[)" +
                       rules + "]}");
@@ -550,8 +550,8 @@ int main() {
   });
 
   test(
-      "sensor history is stored at most every 30 seconds and shows unknown "
-      "gaps",
+      "sensor history is stored at most every 30 seconds "
+      "and shows unknown gaps",
       [] {
         Rig r;
         r.up(40, 60);

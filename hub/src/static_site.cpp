@@ -48,10 +48,15 @@ HttpResponse textError(int status, const std::string& message) {
 
 void addSecurityHeaders(HttpResponse& r) {
   r.headers["Content-Security-Policy"] =
-      "default-src 'self'; script-src 'self'; style-src 'self' "
-      "'unsafe-inline'; "
-      "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
-      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+      "default-src 'self'; "
+      "script-src 'self'; "
+      "style-src 'self' 'unsafe-inline'; "
+      "img-src 'self' data:; "
+      "font-src 'self' data:; "
+      "connect-src 'self'; "
+      "object-src 'none'; "
+      "base-uri 'none'; "
+      "frame-ancestors 'none'";
   r.headers["X-Frame-Options"] = "DENY";
   r.headers["Referrer-Policy"] = "no-referrer";
 }
@@ -101,8 +106,8 @@ HttpResponse StaticSite::handle(const HttpRequest& req) const {
     std::error_code ec;
     fs::path candidate = fs::weakly_canonical(root_ / rel, ec);
     if (ec) return false;
-    // The resolved file (after following any symlinks) must still be inside the
-    // root.
+    // The resolved file (after following any symlinks) must still be
+    // inside the root.
     auto mismatch = std::mismatch(root_.begin(), root_.end(), candidate.begin(),
                                   candidate.end());
     if (mismatch.first != root_.end()) return false;
@@ -125,8 +130,8 @@ HttpResponse StaticSite::handle(const HttpRequest& req) const {
   HttpResponse res;
   bool isIndex = false;
   if (!load(relative, res)) {
-    // Paths without a file extension are treated as dashboard routes and get
-    // index.html.
+    // Paths without a file extension are treated as dashboard routes and
+    // get index.html.
     if (lastSegment.find('.') != std::string::npos)
       return textError(404, "Not found.");
     if (!load("index.html", res)) return textError(404, "Not found.");

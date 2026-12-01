@@ -23,10 +23,10 @@ typedef struct {
 // timer. If this returns false, the pump will refuse to start.
 bool pump_begin(pump_t* pump, uint8_t pin);
 
-// Starts a timed run. Returns false, changing nothing, if the duration is 0 or
-// over PUMP_MAX_RUN_MS, the pump is already running, or the timer is
-// unavailable. Does not block. A timer turns the pump off even if loop() is
-// busy.
+// Starts a timed run. Returns false, changing nothing, if the duration is 0
+// or over PUMP_MAX_RUN_MS, the pump is already running, or the timer is
+// unavailable. Does not block. A timer turns the pump off even if loop()
+// is busy.
 bool pump_start(pump_t* pump, uint32_t duration_ms);
 
 void pump_stop(pump_t* pump);

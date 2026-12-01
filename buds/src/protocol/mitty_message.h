@@ -95,8 +95,8 @@ void mitty_put_u32(uint8_t* p, uint32_t v);
 uint16_t mitty_get_u16(const uint8_t* p);
 uint32_t mitty_get_u32(const uint8_t* p);
 
-// Remembers the highest counter acted on for one sender (the counter rule in
-// the format).
+// Remembers the highest counter acted on for one sender (the
+// counter rule in the format).
 typedef struct {
   uint32_t highest;
   bool any;

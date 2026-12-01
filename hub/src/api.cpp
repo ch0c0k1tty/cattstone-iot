@@ -152,8 +152,8 @@ bool constantTimeEquals(const std::string& a, const std::string& b) {
   return diff == 0;
 }
 
-// Parses ?from=&to=&limit= for the history endpoints. Returns an error message,
-// or "" when fine.
+// Parses ?from=&to=&limit= for the history endpoints. Returns an error
+// message, or "" when fine.
 std::string parseHistoryQuery(const std::map<std::string, std::string>& q,
                               int64_t nowMs, int64_t& from, int64_t& to,
                               size_t& limit) {

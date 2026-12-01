@@ -19,8 +19,8 @@ class SimulatedBud : public BudTransport, public DevControls {
 
   // DevControls: {"tankLevel": 5, "soilMoisture": 20, "online": false,
   //               "confirmDelayMs": 2000, "dropOutputs": 1}
-  // confirmDelayMs delays output reports; dropOutputs loses the next N output
-  // requests.
+  // confirmDelayMs delays output reports; dropOutputs loses the next N
+  // output requests.
   std::string apply(const Json& body) override;
 
   // Advance the simulation and talk to the hub. Call about once a second.

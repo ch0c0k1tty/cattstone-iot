@@ -16,8 +16,8 @@ static int checks = 0, failures = 0;
     }                                                \
   } while (0)
 
-// Stand-in tag: each byte is the sum of the frame bytes plus its index. Not
-// secure.
+// Stand-in tag: each byte is the sum of the frame bytes plus
+// its index. Not secure.
 static bool toy_tag(void* ctx, const uint8_t* data, size_t len,
                     uint8_t tag[MITTY_TAG_SIZE]) {
   (void)ctx;

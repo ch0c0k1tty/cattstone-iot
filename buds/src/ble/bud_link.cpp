@@ -122,8 +122,8 @@ class ServerCallbacks : public BLEServerCallbacks {
     g.encrypted = desc->sec_state.encrypted;
     g.connected = true;  // g.disconnected is cleared only by loop(), so a quick
                          // reconnect still gets cleaned up
-    // Ask for encryption now so the hub does not have to wait for its first
-    // protected write.
+    // Ask for encryption now so the hub does not have to wait for its
+    // first protected write.
     BLESecurity::startSecurity(desc->conn_handle);
   }
   void onDisconnect(BLEServer*, ble_gap_conn_desc*) override {
@@ -235,8 +235,8 @@ void sendHello() {
   g.helloSent = true;
 }
 
-// COMMAND payload: bool value (u8), then optional u16 duration in seconds (demo
-// extension).
+// COMMAND payload: bool value (u8), then optional u16 duration in
+// seconds (demo extension).
 void handleCommand(const mitty_message_t& m) {
   const bool wantAck = (m.flags & MITTY_FLAG_ACK_REQUIRED) != 0;
   const BudComponent* c = findComponent(m.component);

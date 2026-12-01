@@ -11,8 +11,8 @@
 #define DEMO_SOIL_POWER_PIN D2  // powers the sensor's VCC
 #define DEMO_PUMP_PIN D1        // L293D input 1, high = pump on
 
-// Measured for this sensor powered from D2. Recalibrate if the sensor or its
-// supply changes.
+// Measured for this sensor powered from D2. Recalibrate if the sensor
+// or its supply changes.
 static const soil_sensor_t DEMO_SOIL_SENSOR = {
     DEMO_SOIL_PIN, {2150, 695}};  // {dry air mV, water mV}
 

@@ -151,8 +151,8 @@ void Hub::loadDemoHousehold() {
   logLocked("config_change", "", "Loaded demo household");
   if (watering_.demoFixedTank)
     logLocked("config_change", watering_.tankPartId,
-              "DEMO: the tank level is fixed and not measured. The hub cannot "
-              "detect an empty tank.");
+              "DEMO: the tank level is fixed and not measured. "
+              "The hub cannot detect an empty tank.");
 }
 
 Part* Hub::findPart(const std::string& id) {
@@ -241,8 +241,8 @@ std::vector<HistoryPoint> Hub::history(const std::string& partId,
   return out;
 }
 
-// Returns an empty string when the pump may run, otherwise a plain-language
-// reason.
+// Returns an empty string when the pump may run, otherwise a
+// plain-language reason.
 std::string Hub::safetyBlockLocked(const Part&) const {
   const Part* tank = findPart(watering_.tankPartId);
   if (!tank) return "Pump cannot run because the tank sensor is not set up.";
@@ -437,8 +437,8 @@ bool Hub::setBudOnline(const std::string& budId, bool online) {
   return true;
 }
 
-// Keeps the made-up tank reading fresh. It stays unknown while the bud is
-// offline.
+// Keeps the made-up tank reading fresh. It stays unknown while the bud
+// is offline.
 void Hub::applyDemoTankLocked() {
   if (!watering_.demoFixedTank) return;
   Part* tank = findPart(watering_.tankPartId);
@@ -616,8 +616,8 @@ void Hub::tick() {
                 "Could not end " + part.name + " run: " + r.message);
   }
 
-  // Retry an unconfirmed stop, if the actor may still be on and nothing is in
-  // flight.
+  // Retry an unconfirmed stop, if the actor may still be on and nothing
+  // is in flight.
   for (auto& part : parts_) {
     if (part.kind != PartKind::Actor || part.pending) continue;
     if (part.desired == "off" && part.reported && *part.reported == "on") {
@@ -679,8 +679,8 @@ Snapshot Hub::snapshot() const {
   }
   if (watering_.demoFixedTank)
     s.faults.push_back({"tank-demo", "warning",
-                        "Demo mode: the tank level is not measured. Watch the "
-                        "water level yourself.",
+                        "Demo mode: the tank level is not measured. "
+                        "Watch the water level yourself.",
                         watering_.tankPartId, s.nowMs});
   if (const Part* tank = findPart(watering_.tankPartId)) {
     Reading r = readingOf(*tank, findBud(tank->budId), s.nowMs);

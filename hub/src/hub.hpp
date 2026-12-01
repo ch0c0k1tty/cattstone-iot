@@ -1,7 +1,7 @@
 #pragma once
 // Hub runtime: state, safety checks, command tracking, history, and the
-// watering action. All automation logic lives here. The bud transport only
-// moves messages.
+// watering action. All automation logic lives here. The bud
+// transport only moves messages.
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -26,8 +26,8 @@ class SystemClock : public Clock {
 };
 
 std::string formatIso(int64_t epochMs);
-std::optional<int64_t> parseIso(
-    const std::string& text);  // "YYYY-MM-DDTHH:MM:SS[.mmm]Z"
+// Parses "YYYY-MM-DDTHH:MM:SS[.mmm]Z".
+std::optional<int64_t> parseIso(const std::string& text);
 
 // ---- Messages between the hub and a bud transport ----------------------
 
@@ -190,8 +190,8 @@ class Hub {
                               const CommandInput& input,
                               const std::string& source = "user");
 
-  // Run timers, expiry, safety checks, and the watering action. Call about once
-  // a second.
+  // Run timers, expiry, safety checks, and the watering action.
+  // Call about once a second.
   void tick();
 
   // Queries
