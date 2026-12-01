@@ -868,16 +868,55 @@ class MockHubManager {
     if (AckRequired(m)) Ack(m.counter);
   }
 
-  void OnApplied(const Message& m) {
-    reported_[Key(m.component, m.member)] = m.value;
-    for (std::size_t i = 0; i < pending_.size(); ++i) {
-      PendingCommand& p = pending_[i];
-      const bool open = p.state == CommandState::kPending ||
-                        p.state == CommandState::kAcknowledged;
-      if (open && p.component == m.component && p.member == m.member) {
-        p.state = CommandState::kApplied;
+  static bool Open(const PendingCommand& p) {
+    return p.state == CommandState::kPending ||
+           p.state == CommandState::kAcknowledged;
+  }
+
+  // Desired follows the newest open command; with none open it falls back
+  // to what the bud last reported, so a refused or failed value is not kept.
+  void RecomputeDesired(uint16_t component, uint8_t member) {
+    const uint32_t key = Key(component, member);
+    for (std::size_t i = pending_.size(); i-- > 0;) {
+      const PendingCommand& p = pending_[i];
+      if (Open(p) && p.component == component && p.member == member) {
+        desired_[key] = p.desired;
+        return;
       }
     }
+    const auto reported = reported_.find(key);
+    if (reported != reported_.end() &&
+        reported->second.type != ValueType::kUnknown) {
+      desired_[key] = reported->second;
+    } else {
+      desired_.erase(key);
+    }
+  }
+
+  // APPLIED carries no reference counter, so it confirms only the open
+  // commands that asked for the reported value. If none did, the bud drove
+  // the hardware somewhere the hub did not ask for, and every open command
+  // for that member has failed.
+  void OnApplied(const Message& m) {
+    reported_[Key(m.component, m.member)] = m.value;
+    bool matched = false;
+    for (std::size_t i = 0; i < pending_.size(); ++i) {
+      PendingCommand& p = pending_[i];
+      if (Open(p) && p.component == m.component && p.member == m.member &&
+          p.desired == m.value) {
+        p.state = CommandState::kApplied;
+        matched = true;
+      }
+    }
+    if (!matched) {
+      for (std::size_t i = 0; i < pending_.size(); ++i) {
+        PendingCommand& p = pending_[i];
+        if (Open(p) && p.component == m.component && p.member == m.member) {
+          p.state = CommandState::kFailed;
+        }
+      }
+    }
+    RecomputeDesired(m.component, m.member);
     if (AckRequired(m)) Ack(m.counter);
   }
 
