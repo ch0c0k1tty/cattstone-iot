@@ -1,5 +1,5 @@
 // Demo bud for the Seeed XIAO ESP32C5: connects to the demo hub over Bluetooth.
-// Wiring: sensor AOUT -> D0 (VCC -> 3V3), L293D input 1 -> D1.
+// Wiring and pins: see buds/WIRING.md and src/DemoHardware.h.
 //
 // The bud advertises as "Mitty-Bud" and the hub connects to it. Once the hub has subscribed it:
 //   - sends the soil moisture every few seconds as a READING (unknown if the sensor looks unplugged),
@@ -27,7 +27,6 @@ const BudComponent components[] = {
 
 const unsigned long READING_INTERVAL_MS = 5000;
 
-const soil_sensor_t soil = {D0, {2150, 695}};  // pin, {dry air mV, water mV}
 pump_t pump;
 BudLink hubLink;
 
@@ -53,7 +52,8 @@ void onHubLost(void *) {
 }
 
 void setup() {
-  bool pumpReady = pump_begin(&pump, D1);
+  bool pumpReady = pump_begin(&pump, DEMO_PUMP_PIN);
+  demo_soil_power_on();
   Serial.begin(115200);
   delay(3000);  // time to reconnect the serial monitor after a reset
   Serial.println("Demo bud started");
@@ -85,7 +85,7 @@ void loop() {
 
   if (millis() - lastReadingMs >= READING_INTERVAL_MS) {
     lastReadingMs = millis();
-    soil_reading_t reading = soil_sensor_read(&soil);  // takes about 100 ms
+    soil_reading_t reading = soil_sensor_read(&DEMO_SOIL_SENSOR);  // takes about 100 ms
     Serial.print(reading.millivolts);
     Serial.print(" mV, ");
     if (reading.known) {
