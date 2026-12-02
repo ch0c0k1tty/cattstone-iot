@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
 
+import {fromRule, newDraft, setGap, toRule} from './draft.ts';
 import type {Draft, Shape, Values} from './draft.ts';
 import {durationSeconds, formatDuration} from './format.ts';
+import type {Rule} from './format.ts';
 import {changePart} from './phrasebook.ts';
 import {firstHole, openerKey, plain, tokens} from './sentence.ts';
 
@@ -158,5 +160,80 @@ describe('sentences', () => {
         d('at', {at: '07:00', command: {part: 'plant-pump', value: 'off'}}),
       ),
     ).toBeUndefined();
+  });
+});
+
+const saved: Rule[] = [
+  {
+    id: 'r1',
+    kind: 'when',
+    trigger: {every: '30m'},
+    onlyIf: {reading: 'fern-soil', below: 30},
+    do: [{part: 'plant-pump', value: 'on', for: '10s'}],
+  },
+  {
+    id: 'r2',
+    kind: 'never',
+    part: 'plant-pump',
+    value: 'on',
+    while: {reading: 'tank', below: 15},
+  },
+  {
+    id: 'r3',
+    kind: 'alert',
+    message: 'Refill the plant tank',
+    while: {reading: 'tank', below: 15},
+  },
+  {
+    id: 'r4',
+    kind: 'keep',
+    part: 'plant-pump',
+    value: 'off',
+    while: {reading: 'fern-soil', above: 80},
+  },
+  {
+    id: 'r5',
+    kind: 'when',
+    trigger: {at: '07:00'},
+    do: [{part: 'plant-pump', value: 'on'}],
+  },
+];
+
+describe('conversion', () => {
+  it('converts each rule to a draft and back unchanged', () => {
+    for (const rule of saved)
+      expect(toRule(fromRule(rule))).toStrictEqual(rule);
+  });
+
+  it('gives no rule while a hole remains', () => {
+    expect(toRule(newDraft('while', 'r1'))).toBeUndefined();
+    expect(toRule(setGap(fromRule(saved[4]), 'onlyIf', null))).toBeUndefined();
+  });
+
+  it('keeps filled values when the verb changes', () => {
+    const keep = fromRule(saved[3]);
+    const back = setGap(setGap(keep, 'verb', 'alert'), 'verb', 'keep');
+    expect(toRule(back)).toStrictEqual(saved[3]);
+    const alert = fromRule(saved[2]);
+    expect(
+      toRule(setGap(setGap(alert, 'verb', 'keep'), 'verb', 'alert')),
+    ).toStrictEqual(saved[2]);
+  });
+
+  it('saves no for on the usual value, and restores it on the other', () => {
+    const stop = setGap(fromRule(saved[0]), 'command', {
+      part: 'plant-pump',
+      value: 'off',
+      for: '10s',
+    });
+    const stopped = toRule(stop);
+    expect(stopped).toMatchObject({do: [{part: 'plant-pump', value: 'off'}]});
+    expect(stopped?.kind === 'when' && stopped.do[0]).not.toHaveProperty('for');
+    const run = setGap(stop, 'command', {
+      part: 'plant-pump',
+      value: 'on',
+      for: '10s',
+    });
+    expect(toRule(run)).toStrictEqual(saved[0]);
   });
 });
