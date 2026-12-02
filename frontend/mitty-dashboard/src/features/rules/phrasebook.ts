@@ -135,16 +135,24 @@ export function fitsRun(part: ControlPart, length: Duration) {
   return seconds <= part.maxRunSeconds;
 }
 
-/** Points at another control, keeping the value when that control has it. */
+/**
+ * Points at another control, keeping the value when that control has it.
+ * Otherwise it starts away from the usual value, except in a keep rule, which
+ * can only hold a value the part allows.
+ */
 export function changePart(
   current: {value: string} | undefined,
   partId: string,
+  keeping = false,
 ): {part: string; value: string} {
   const part = control(partId);
-  const values = Object.keys(part?.values ?? {});
+  if (!part) return {part: partId, value: ''};
+  const values = Object.keys(part.values).filter(
+    v => !keeping || holdable(part, v),
+  );
   const value =
     current && values.includes(current.value)
       ? current.value
-      : (values.find(v => v !== part?.usual) ?? '');
+      : (values.find(v => v !== part.usual) ?? values[0] ?? '');
   return {part: partId, value};
 }

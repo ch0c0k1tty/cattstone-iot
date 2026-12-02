@@ -48,6 +48,9 @@ export function GapMenu({
   const controlGap = gap === 'command' ? 'command' : 'target';
   const chosen = values[controlGap];
   const setChosen = (next: Target) => set(controlGap, {...chosen, ...next});
+  // A keep rule holds its part with no time limit, which the hub allows only
+  // at the part's usual value.
+  const keeping = gap === 'target' && values.verb === 'keep';
 
   switch (menu) {
     case 'verb':
@@ -107,15 +110,12 @@ export function GapMenu({
         controls().map(part => ({
           label: part.name,
           current: chosen?.part === part.id,
-          pick: () => setChosen(changePart(chosen, part.id)),
+          pick: () => setChosen(changePart(chosen, part.id, keeping)),
         })),
       );
     case 'value': {
       const part = chosen && control(chosen.part);
       if (!part) return null;
-      // A keep rule holds its part with no time limit, which the hub allows
-      // only at the part's usual value.
-      const keeping = gap === 'target' && values.verb === 'keep';
       return choices(
         Object.entries(part.values)
           .filter(([value]) => !keeping || holdable(part, value))

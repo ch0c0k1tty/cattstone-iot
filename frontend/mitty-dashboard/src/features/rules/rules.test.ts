@@ -371,6 +371,17 @@ describe('parts from the hub', () => {
     expect(fitsRun(demoPump, '5m')).toBe(true);
   });
 
+  it('picks a value the part can hold for a keep rule', () => {
+    setParts(partsFromHub(HUB_PARTS));
+    const off = {part: 'plant-pump', value: 'off'};
+    expect(changePart(undefined, 'plant-pump', true)).toStrictEqual(off);
+    expect(changePart({value: 'on'}, 'plant-pump', true)).toStrictEqual(off);
+    expect(changePart(undefined, 'plant-pump')).toStrictEqual({
+      part: 'plant-pump',
+      value: 'on',
+    });
+  });
+
   it("reads a hub part's sentence as in the demo", () => {
     const sentences = () =>
       SAMPLE.automations[0].rules.map(rule => plain(tokens(fromRule(rule))));
