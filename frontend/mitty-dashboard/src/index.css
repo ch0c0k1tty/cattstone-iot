@@ -160,4 +160,17 @@
   height: var(--render-row);
 }
 
+/* Render sizing utilities */
+.render-lg {
+  flex: none;
+  width: calc(var(--s7) + var(--s4));
+  height: calc(var(--s7) + var(--s4));
+}
+
+.render-md {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
 .network-item:hover { background: var(--hover); }

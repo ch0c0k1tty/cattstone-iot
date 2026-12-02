@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator.tsx";
 
 import { Automations } from "@/pages/Automations.tsx";
 import { Parts } from "@/pages/Parts.tsx";
+import { Dashboard } from "@/pages/Dashboard.tsx";
 import { SignIn } from "@/features/hub/SignIn.tsx";
 import { useHubSession } from "@/features/hub/use-hub-session.ts";
 import { HUB_MODE } from "@/features/hub/token.ts";
@@ -123,12 +124,7 @@ export default function App() {
               <SignIn onSignedIn={() => setSignedIn(true)} />
           ) : (
               <>
-                {page === "dashboard" && (
-                    <Placeholder
-                        title="Dashboard"
-                        description="Monitor your space, builds, and sensor readings."
-                    />
-                )}
+                {page === "dashboard" && <Dashboard />}
 
                 {page === "automations" && <Automations />}
 
@@ -136,25 +132,6 @@ export default function App() {
               </>
           )}
         </main>
-      </div>
-  );
-}
-
-function Placeholder({
-                       title,
-                       description,
-                     }: {
-  title: string;
-  description: string;
-}) {
-  return (
-      <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="text-muted-foreground">{description}</p>
-
-        <div className="mt-6 flex min-h-64 items-center justify-center rounded-xl border border-dashed">
-          <p className="text-sm text-muted-foreground">Coming soon</p>
-        </div>
       </div>
   );
 }

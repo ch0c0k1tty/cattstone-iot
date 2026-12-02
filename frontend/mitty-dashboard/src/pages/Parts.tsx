@@ -187,14 +187,18 @@ function Network({ data }: { data: PartsSnapshot }) {
   const [selected, setSelected] = useState<string | null>(null);
   const node = data.nodes.find((n) => n.id === selected);
   return <Card>
-    <CardContent>
+    <CardContent className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 sm:gap-5">
-        <div className="inline-flex items-center gap-2">
-          <Render name="hub-on" />
+        <div className="inline-flex items-center gap-3">
+          <div className="render-lg">
+            <Render name="hub-on" />
+          </div>
           <span className="font-medium">{data.hub.name}</span><Status status={data.hub.status} />
         </div>
         {data.nodes.map((n) => <Button key={n.id} size="sm" variant={selected === n.id ? "secondary" : "ghost"} onClick={() => setSelected(selected === n.id ? null : n.id)} aria-expanded={selected === n.id}>
-          <Render name="bud-on" />
+          <div className="render-lg">
+            <Render name="bud-on" />
+          </div>
           {n.name}
           <Status status={n.status} />
           {selected === n.id ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
