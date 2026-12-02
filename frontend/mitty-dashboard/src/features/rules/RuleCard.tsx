@@ -40,21 +40,12 @@ export function Sentence({
       {tokens(draft).map((token, i) => {
         const space = token.style === 'punct' || i === 0 ? '' : ' ';
         const style = STYLES[token.style];
-        if (!token.open || !onOpen || !onChange) {
-          return (
-            <span key={i}>
-              {space}
-              <span className={style}>{token.text}</span>
-            </span>
-          );
-        }
-        const key = openerKey(token.open);
-        return (
-          <span key={i}>
-            {space}
+        const {open: opener} = token;
+        const text =
+          opener && onOpen && onChange ? (
             <Popover
-              open={open === key}
-              onOpenChange={isOpen => onOpen(isOpen ? key : null)}
+              open={open === openerKey(opener)}
+              onOpenChange={isOpen => onOpen(isOpen ? openerKey(opener) : null)}
             >
               <PopoverTrigger
                 className={cn(
@@ -65,9 +56,16 @@ export function Sentence({
                 {token.text}
               </PopoverTrigger>
               <PopoverContent align="start" className="w-64 gap-1">
-                <GapMenu draft={draft} open={token.open} onChange={onChange} />
+                <GapMenu draft={draft} open={opener} onChange={onChange} />
               </PopoverContent>
             </Popover>
+          ) : (
+            <span className={style}>{token.text}</span>
+          );
+        return (
+          <span key={i}>
+            {space}
+            {text}
           </span>
         );
       })}

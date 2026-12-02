@@ -2,7 +2,7 @@ import type {Draft, GapName, Values} from './draft.ts';
 import {formatDuration} from './format.ts';
 import {control, reading} from './phrasebook.ts';
 
-export type MenuKind =
+type MenuKind =
   | 'verb'
   | 'condition'
   | 'op'
@@ -36,28 +36,44 @@ const keyword = (text: string): Token => ({text, style: 'keyword'});
 const word = (text: string): Token => ({text, style: 'word'});
 const punct = (text: string): Token => ({text, style: 'punct'});
 
+type Verb = NonNullable<Values['verb']>;
+const VERBS: Record<Verb, string> = {
+  keep: 'keep',
+  never: 'never let',
+  alert: 'keep alert',
+};
+/** What follows each rule verb in a While rule. */
+const AFTER_VERB: Record<Verb, (Token | Gap)[]> = {
+  keep: [{gap: 'target', prompt: 'something'}],
+  never: [{gap: 'target', prompt: 'this happen'}],
+  alert: [{gap: 'message', prompt: 'a message'}, word('on')],
+};
+
+/** Each rule verb as it reads before anything follows it is filled. */
+export const VERB_CHOICES = (Object.keys(VERBS) as Verb[]).map(verb => ({
+  verb,
+  label: [
+    VERBS[verb],
+    ...AFTER_VERB[verb].map(p => ('gap' in p ? p.prompt : p.text)),
+  ].join(' '),
+}));
+
 /** The sentence for a draft: its fixed words, and its gaps in reading order. */
 function template({shape, values}: Draft): (Token | Gap)[] {
   if (shape === 'while') {
-    const verb: Record<NonNullable<Values['verb']>, (Token | Gap)[]> = {
-      keep: [{gap: 'target', prompt: 'something'}],
-      never: [{gap: 'target', prompt: 'this happen'}],
-      alert: [{gap: 'message', prompt: 'a message'}, word('on')],
-    };
     return [
       keyword('While'),
       {gap: 'condition', prompt: 'this is true'},
       punct(','),
       {gap: 'verb', prompt: 'keep something this way'},
-      ...(values.verb ? verb[values.verb] : []),
+      ...(values.verb ? AFTER_VERB[values.verb] : []),
       punct('.'),
     ];
   }
   return [
-    shape === 'every' ? keyword('Every') : keyword('At'),
-    shape === 'every'
-      ? {gap: 'every', prompt: 'so often'}
-      : {gap: 'at', prompt: 'a certain time'},
+    ...(shape === 'every'
+      ? [keyword('Every'), {gap: 'every' as const, prompt: 'so often'}]
+      : [keyword('At'), {gap: 'at' as const, prompt: 'a certain time'}]),
     punct(','),
     {gap: 'command', prompt: 'do something'},
     ...(values.onlyIf === undefined
@@ -70,8 +86,6 @@ function template({shape, values}: Draft): (Token | Gap)[] {
     punct('.'),
   ];
 }
-
-const VERBS = {keep: 'keep', never: 'never let', alert: 'keep alert'};
 
 /** The menu an empty gap opens. */
 const MENUS: Record<GapName, MenuKind> = {

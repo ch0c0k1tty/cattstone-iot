@@ -19,13 +19,8 @@ import {
   reading,
   READINGS,
 } from './phrasebook.ts';
-import {wording, type Opener} from './sentence.ts';
+import {VERB_CHOICES, wording, type Opener} from './sentence.ts';
 
-const VERBS = [
-  ['keep', 'keep something'],
-  ['never', 'never let this happen'],
-  ['alert', 'keep alert a message on'],
-] as const;
 const OPS = ['below', 'above'] as const;
 const EVERY_PRESETS = ['5m', '15m', '30m', '1h', '6h'];
 const FOR_PRESETS = ['10s', '30s', '1m', '5m'];
@@ -55,7 +50,7 @@ export function GapMenu({
   switch (menu) {
     case 'verb':
       return choices(
-        VERBS.map(([verb, label]) => ({
+        VERB_CHOICES.map(({verb, label}) => ({
           label,
           current: values.verb === verb,
           pick: () => set('verb', verb),
@@ -128,19 +123,15 @@ export function GapMenu({
             const label = `${words.verb} ${part.name}`;
             const command = {part: part.id, value};
             const untimed = {label, pick: () => set('command', command)};
-            if (value === part.usual) return [untimed];
-            return [
-              untimed,
-              {
-                label: `${label} for …`,
-                pick: () => set('command', {...command, for: null}),
-              },
-            ];
+            const timed = {
+              label: `${label} for …`,
+              pick: () => set('command', {...command, for: null}),
+            };
+            return value === part.usual ? [untimed] : [untimed, timed];
           }),
         ),
       );
     case 'duration': {
-      const {command} = values;
       if (gap === 'every') {
         return (
           <DurationEntry
@@ -150,6 +141,7 @@ export function GapMenu({
           />
         );
       }
+      const {command} = values;
       return (
         command && (
           <DurationEntry

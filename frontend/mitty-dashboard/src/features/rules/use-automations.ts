@@ -170,7 +170,8 @@ export function useAutomations() {
         ...rules.map(r => complete.find(rule => rule.id === r.id) ?? r),
         ...complete.filter(rule => !rules.some(r => r.id === rule.id)),
       ]);
-      changeDrafts(automationId, list => list.filter(d => !toRule(d)));
+      const savedIds = new Set(complete.map(rule => rule.id));
+      changeDrafts(automationId, list => list.filter(d => !savedIds.has(d.id)));
     },
   };
 }

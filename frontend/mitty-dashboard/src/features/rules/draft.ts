@@ -16,7 +16,7 @@ export interface Target {
   value: string;
 }
 
-export interface CommandDraft extends Target {
+interface CommandDraft extends Target {
   /** null once "for …" is chosen and its length is still open. */
   for?: Duration | null;
 }

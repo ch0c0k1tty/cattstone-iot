@@ -1,7 +1,7 @@
 // The parts a rule can mention and the words for them. The list is fixed
 // until the hub serves its parts, and the ids match the hub's.
 
-export interface ReadingPart {
+interface ReadingPart {
   id: string;
   name: string;
   noun: string;
@@ -10,7 +10,7 @@ export interface ReadingPart {
   max: number;
 }
 
-export interface ControlPart {
+interface ControlPart {
   id: string;
   name: string;
   /** The value the part rests at. A command to any other value can be timed. */
