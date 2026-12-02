@@ -14,11 +14,13 @@ const char* kTempName = "automations.json.tmp";
 const char* kSetAsideName = "automations.json.bad";
 constexpr int kFormatVersion = 1;
 
-std::vector<Json>::iterator findById(std::vector<Json>& automations,
-                                     const std::string& id) {
-  for (auto it = automations.begin(); it != automations.end(); ++it)
-    if (it->getString("id") == id) return it;
-  return automations.end();
+// The position of the automation with this id, or the list's size if none has
+// it.
+std::size_t indexOf(const std::vector<Json>& automations,
+                    const std::optional<std::string>& id) {
+  std::size_t i = 0;
+  while (i < automations.size() && automations[i].getString("id") != id) ++i;
+  return id ? i : automations.size();
 }
 
 Json documentOf(const std::vector<Json>& automations) {
@@ -34,7 +36,7 @@ bool parseDocument(const std::string& text, std::vector<Json>& automations) {
   if (!document || document->getNumber("version") != kFormatVersion)
     return false;
   const Json* list = document->get("automations");
-  if (!list || list->type() != Json::Type::Array) return false;
+  if (!list || !list->isArray()) return false;
   automations = list->items();
   return true;
 }
@@ -84,10 +86,10 @@ StoreResult AutomationStore::create(const Json& automation,
 
 StoreResult AutomationStore::remove(const std::string& id) {
   std::lock_guard<std::mutex> lock(mutex_);
+  const std::size_t at = indexOf(automations_, id);
+  if (at == automations_.size()) return {Outcome::Missing, {}};
   std::vector<Json> next = automations_;
-  auto existing = findById(next, id);
-  if (existing == next.end()) return {Outcome::Missing, {}};
-  next.erase(existing);
+  next.erase(next.begin() + at);
   return commit(std::move(next));
 }
 
@@ -95,17 +97,15 @@ StoreResult AutomationStore::store(const Json& automation,
                                    const std::vector<RulePart>& parts,
                                    bool replaceAllowed) {
   std::lock_guard<std::mutex> lock(mutex_);
-  std::vector<Json> next = automations_;
-  auto id = automation.isObject() ? automation.getString("id") : std::nullopt;
-  auto existing = id ? findById(next, *id) : next.end();
-  if (existing != next.end() && !replaceAllowed) return {Outcome::Taken, {}};
-
-  const Json* stored = existing != next.end() ? &*existing : nullptr;
+  const std::size_t at = indexOf(automations_, automation.getString("id"));
+  const Json* stored = at < automations_.size() ? &automations_[at] : nullptr;
+  if (stored && !replaceAllowed) return {Outcome::Taken, {}};
   if (auto problem = checkAutomation(automation, parts, stored))
     return {Outcome::Invalid, *problem};
 
-  if (existing != next.end())
-    *existing = automation;
+  std::vector<Json> next = automations_;
+  if (stored)
+    next[at] = automation;
   else
     next.push_back(automation);
   return commit(std::move(next));

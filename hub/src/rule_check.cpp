@@ -44,16 +44,17 @@ bool contains(const std::vector<std::string>& list, const std::string& value) {
 
 std::string quoted(const std::string& s) { return "\"" + s + "\""; }
 
-// What is wrong with an object's fields, as a sentence, or "" when nothing is.
-std::string fieldProblem(const Json& object, const Fields& fields,
-                         const std::string& what) {
-  if (!object.isObject()) return what + " must be an object.";
+// What is wrong with an object's fields, reported on `ruleId`.
+Result fieldProblem(const Json& object, const Fields& fields,
+                    const std::string& what, const std::string& ruleId) {
+  if (!object.isObject()) return fail(ruleId, what + " must be an object.");
   for (const auto& key : fields.required)
-    if (!object.get(key)) return what + " is missing " + quoted(key) + ".";
+    if (!object.get(key))
+      return fail(ruleId, what + " is missing " + quoted(key) + ".");
   for (const auto& [key, value] : object.members())
     if (!contains(fields.required, key) && !contains(fields.optional, key))
-      return what + " has no field " + quoted(key) + ".";
-  return "";
+      return fail(ruleId, what + " has no field " + quoted(key) + ".");
+  return std::nullopt;
 }
 
 bool matches(const Json* value, const std::regex& pattern) {
@@ -95,8 +96,8 @@ std::string label(const RulePart& part) {
 // ---------------------------------
 
 Result checkConditionShape(const Json& condition, const std::string& ruleId) {
-  auto problem = fieldProblem(condition, kConditionFields, "A condition");
-  if (!problem.empty()) return fail(ruleId, problem);
+  if (auto p = fieldProblem(condition, kConditionFields, "A condition", ruleId))
+    return p;
   if (!isText(condition.get("reading")))
     return fail(ruleId, "A condition's reading must be a part id.");
   const Json* below = condition.get("below");
@@ -110,8 +111,8 @@ Result checkConditionShape(const Json& condition, const std::string& ruleId) {
 }
 
 Result checkTriggerShape(const Json& trigger, const std::string& ruleId) {
-  auto problem = fieldProblem(trigger, kTriggerFields, "A trigger");
-  if (!problem.empty()) return fail(ruleId, problem);
+  if (auto p = fieldProblem(trigger, kTriggerFields, "A trigger", ruleId))
+    return p;
   const Json* every = trigger.get("every");
   const Json* at = trigger.get("at");
   if (!every == !at)
@@ -124,8 +125,8 @@ Result checkTriggerShape(const Json& trigger, const std::string& ruleId) {
 }
 
 Result checkCommandShape(const Json& command, const std::string& ruleId) {
-  auto problem = fieldProblem(command, kCommandFields, "A command");
-  if (!problem.empty()) return fail(ruleId, problem);
+  if (auto p = fieldProblem(command, kCommandFields, "A command", ruleId))
+    return p;
   if (!isText(command.get("part")) || !isText(command.get("value")))
     return fail(ruleId, "A command needs a part and a value.");
   const Json* length = command.get("for");
@@ -136,17 +137,17 @@ Result checkCommandShape(const Json& command, const std::string& ruleId) {
 
 Result checkRuleShape(const Json& rule) {
   if (!rule.isObject()) return fail("", "Each rule must be an object.");
-  const Json* id = rule.get("id");
-  const std::string ruleId = id && id->isString() ? id->asString() : "";
-  if (!matches(id, kIdPattern))
+  const std::string ruleId = rule.getString("id").value_or("");
+  if (!matches(rule.get("id"), kIdPattern))
     return fail(ruleId,
                 "A rule id uses lowercase letters, digits and hyphens.");
   auto kind = rule.getString("kind");
   auto fields = kind ? kRuleFields.find(*kind) : kRuleFields.end();
   if (fields == kRuleFields.end())
     return fail(ruleId, "A rule's kind must be keep, never, when or alert.");
-  auto problem = fieldProblem(rule, fields->second, "A " + *kind + " rule");
-  if (!problem.empty()) return fail(ruleId, problem);
+  if (auto p =
+          fieldProblem(rule, fields->second, "A " + *kind + " rule", ruleId))
+    return p;
 
   if (*kind == "keep" || *kind == "never") {
     if (!isText(rule.get("part")) || !isText(rule.get("value")))
@@ -162,7 +163,7 @@ Result checkRuleShape(const Json& rule) {
   if (const Json* onlyIf = rule.get("onlyIf"))
     if (auto p = checkConditionShape(*onlyIf, ruleId)) return p;
   const Json& commands = *rule.get("do");
-  if (commands.type() != Json::Type::Array || commands.items().empty())
+  if (!commands.isArray() || commands.items().empty())
     return fail(ruleId, "A when rule needs at least one command.");
   for (const auto& command : commands.items())
     if (auto p = checkCommandShape(command, ruleId)) return p;
@@ -185,12 +186,9 @@ Result checkCondition(const Json& condition, const std::string& ruleId,
   return std::nullopt;
 }
 
-// The actor named by `id` when it accepts `value`, or the problem.
-Result checkActorValue(const std::string& id, const std::string& value,
-                       const std::string& ruleId,
-                       const std::vector<RulePart>& parts,
-                       const RulePart*& actor) {
-  actor = partById(parts, id);
+// Whether `actor`, the part named `id`, is an actor that accepts `value`.
+Result checkActorValue(const RulePart* actor, const std::string& id,
+                       const std::string& value, const std::string& ruleId) {
   if (!actor) return fail(ruleId, "No part " + quoted(id) + ".");
   if (actor->sensor)
     return fail(ruleId, label(*actor) + " cannot be controlled.");
@@ -201,30 +199,27 @@ Result checkActorValue(const std::string& id, const std::string& value,
 
 Result checkCommand(const Json& command, const std::string& ruleId,
                     const std::vector<RulePart>& parts) {
+  const std::string id = *command.getString("part");
   const std::string value = *command.getString("value");
-  const RulePart* actor = nullptr;
-  if (auto p = checkActorValue(*command.getString("part"), value, ruleId, parts,
-                               actor))
-    return p;
+  const RulePart* actor = partById(parts, id);
+  if (auto p = checkActorValue(actor, id, value, ruleId)) return p;
   if (value == actor->safeState) return std::nullopt;
   auto length = command.getString("for");
-  const std::string limit = std::to_string(actor->maxRunSeconds) + " seconds";
-  if (!length)
-    return fail(ruleId, label(*actor) + " can only be " + value +
-                            " for up to " + limit + ", so give it a time.");
+  const std::string limit = label(*actor) + " can only be " + value +
+                            " for up to " +
+                            std::to_string(actor->maxRunSeconds) + " seconds";
+  if (!length) return fail(ruleId, limit + ", so give it a time.");
   if (!lastsAtMost(*length, actor->maxRunSeconds))
-    return fail(ruleId, label(*actor) + " can only be " + value +
-                            " for up to " + limit + ".");
+    return fail(ruleId, limit + ".");
   return std::nullopt;
 }
 
 Result checkKeepOrNever(const Json& rule, const std::vector<RulePart>& parts) {
   const std::string ruleId = *rule.getString("id");
+  const std::string id = *rule.getString("part");
   const std::string value = *rule.getString("value");
-  const RulePart* actor = nullptr;
-  if (auto p =
-          checkActorValue(*rule.getString("part"), value, ruleId, parts, actor))
-    return p;
+  const RulePart* actor = partById(parts, id);
+  if (auto p = checkActorValue(actor, id, value, ruleId)) return p;
   if (*rule.getString("kind") == "keep" && value != actor->safeState)
     return fail(ruleId,
                 label(*actor) + " can only be kept " + actor->safeState + ".");
@@ -258,15 +253,15 @@ bool unchangedSinceStored(const Json& rule, const Json* stored) {
 std::optional<Problem> checkAutomation(const Json& automation,
                                        const std::vector<RulePart>& parts,
                                        const Json* stored) {
-  auto problem = fieldProblem(automation, kAutomationFields, "An automation");
-  if (!problem.empty()) return fail("", problem);
+  if (auto p = fieldProblem(automation, kAutomationFields, "An automation", ""))
+    return p;
   if (!matches(automation.get("id"), kIdPattern))
     return fail("",
                 "An automation id uses lowercase letters, digits and hyphens.");
   if (!isText(automation.get("name")))
     return fail("", "An automation needs a name.");
   const Json& rules = *automation.get("rules");
-  if (rules.type() != Json::Type::Array)
+  if (!rules.isArray())
     return fail("", "An automation's rules must be a list.");
 
   std::set<std::string> seen;
