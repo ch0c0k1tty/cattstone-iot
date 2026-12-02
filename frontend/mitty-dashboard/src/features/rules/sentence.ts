@@ -39,7 +39,7 @@ const punct = (text: string): Token => ({text, style: 'punct'});
 /** The sentence for a draft: its fixed words, and its gaps in reading order. */
 function template({shape, values}: Draft): (Token | Gap)[] {
   if (shape === 'while') {
-    const verb: Record<string, (Token | Gap)[]> = {
+    const verb: Record<NonNullable<Values['verb']>, (Token | Gap)[]> = {
       keep: [{gap: 'target', prompt: 'something'}],
       never: [{gap: 'target', prompt: 'this happen'}],
       alert: [{gap: 'message', prompt: 'a message'}, word('on')],
@@ -173,13 +173,5 @@ export function tokens(draft: Draft): Token[] {
 /** What to open next: the first empty spot in reading order. */
 export const firstHole = (draft: Draft) =>
   tokens(draft).find(token => token.style === 'hole')?.open;
-
-export const plain = (list: Token[]) =>
-  list
-    .map(
-      (token, i) =>
-        (i === 0 || token.style === 'punct' ? '' : ' ') + token.text,
-    )
-    .join('');
 
 export const openerKey = (open: Opener) => `${open.gap}:${open.menu}`;

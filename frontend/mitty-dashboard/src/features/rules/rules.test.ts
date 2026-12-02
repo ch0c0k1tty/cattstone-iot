@@ -5,9 +5,13 @@ import type {Draft, Shape, Values} from './draft.ts';
 import {durationSeconds, formatDuration} from './format.ts';
 import type {Rule} from './format.ts';
 import {changePart} from './phrasebook.ts';
-import {firstHole, openerKey, plain, tokens} from './sentence.ts';
+import {firstHole, openerKey, tokens, type Token} from './sentence.ts';
 import {load, newId, newRuleId, SAMPLE} from './use-automations.ts';
 
+const plain = (list: Token[]) =>
+  list
+    .map((t, i) => (i === 0 || t.style === 'punct' ? '' : ' ') + t.text)
+    .join('');
 const d = (shape: Shape, values: Values): Draft => ({id: 'r1', shape, values});
 const tankLow = {reading: 'tank', op: 'below', number: 15} as const;
 const soilDry = {reading: 'fern-soil', op: 'below', number: 30} as const;
@@ -241,7 +245,21 @@ describe('conversion', () => {
 
 describe('storage', () => {
   it('starts from the sample when storage is unusable', () => {
-    for (const bad of [null, '{', '"text"', '{"version":2,"automations":[]}']) {
+    const rules = (list: unknown[]) =>
+      JSON.stringify({
+        version: 1,
+        automations: [{id: 'a', name: 'A', rules: list}],
+      });
+    for (const bad of [
+      null,
+      '{',
+      '"text"',
+      '{"version":2,"automations":[]}',
+      '{"version":1}',
+      '{"version":1,"automations":"x"}',
+      rules([{id: 'r1', kind: 'when', trigger: {every: '30m'}}]),
+      rules([{id: 'r1', kind: 'sometimes'}]),
+    ]) {
       expect(load(bad)).toBe(SAMPLE);
     }
   });

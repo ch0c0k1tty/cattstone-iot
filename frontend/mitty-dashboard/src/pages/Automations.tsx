@@ -77,7 +77,6 @@ function AutomationRules({
   // The one open menu: a rule, and a token's key within it.
   const [open, setOpen] = useState<{ruleId: string; key: string} | null>(null);
 
-  /** Opens the first empty spot left in a rule, if any. */
   const openNextHole = (draft: Draft) => {
     const hole = firstHole(draft);
     setOpen(hole ? {ruleId: draft.id, key: openerKey(hole)} : null);

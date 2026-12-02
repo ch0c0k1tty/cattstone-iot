@@ -36,7 +36,6 @@ export interface Values {
 
 export type GapName = keyof Values;
 
-/** A rule being written. */
 export interface Draft {
   id: string;
   shape: Shape;
@@ -71,8 +70,9 @@ const toCommand = ({part, value, for: length}: CommandDraft): Command =>
     : {part, value};
 
 /** The rule a draft describes, once its sentence has no empty spot left. */
-export function toRule({id, shape, values}: Draft): Rule | undefined {
-  if (firstHole({id, shape, values})) return undefined;
+export function toRule(draft: Draft): Rule | undefined {
+  if (firstHole(draft)) return undefined;
+  const {id, shape, values} = draft;
   // With no hole left, every gap the sentence shows is filled.
   if (shape !== 'while') {
     return {
