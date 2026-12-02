@@ -61,14 +61,16 @@ bool matches(const Json* value, const std::regex& pattern) {
 
 bool isText(const Json* value) { return value && value->isString() && !value->asString().empty(); }
 
-// The length of a duration already matched against kDurationPattern.
-long durationSeconds(const std::string& duration) {
-    long amount = std::stol(duration.substr(0, duration.size() - 1));
-    switch (duration.back()) {
-        case 'h': return amount * 3600;
-        case 'm': return amount * 60;
-        default: return amount;
+// Whether a duration already matched against kDurationPattern lasts at most `limit` seconds.
+// It stops reading digits once the duration is too long, so no length overflows.
+bool lastsAtMost(const std::string& duration, long limit) {
+    const long unit = duration.back() == 'h' ? 3600 : duration.back() == 'm' ? 60 : 1;
+    long amount = 0;
+    for (char digit : duration.substr(0, duration.size() - 1)) {
+        amount = amount * 10 + (digit - '0');
+        if (amount * unit > limit) return false;
     }
+    return true;
 }
 
 const RulePart* partById(const std::vector<RulePart>& parts, const std::string& id) {
@@ -178,7 +180,7 @@ Result checkCommand(const Json& command, const std::string& ruleId, const std::v
     auto length = command.getString("for");
     const std::string limit = std::to_string(actor->maxRunSeconds) + " seconds";
     if (!length) return fail(ruleId, label(*actor) + " can only be " + value + " for up to " + limit + ", so give it a time.");
-    if (durationSeconds(*length) > actor->maxRunSeconds)
+    if (!lastsAtMost(*length, actor->maxRunSeconds))
         return fail(ruleId, label(*actor) + " can only be " + value + " for up to " + limit + ".");
     return std::nullopt;
 }
