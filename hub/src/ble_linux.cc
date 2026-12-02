@@ -25,6 +25,14 @@ constexpr int kBtProtoL2cap = 0;
 constexpr uint16_t kAttCid = 4;
 constexpr uint8_t kAddressLePublic = 1;
 constexpr uint8_t kAddressLeRandom = 2;
+constexpr int kSolBluetooth = 274;
+constexpr int kBtSecurity = 4;
+constexpr uint8_t kBtSecurityMedium = 2;  // encrypted, Just Works pairing
+
+struct BtSecurity {
+  uint8_t level;
+  uint8_t key_size;
+};
 
 struct SockaddrL2 {
   sa_family_t l2_family;
@@ -122,6 +130,16 @@ int BleLink::Connect(std::string* error) {
   local.l2_bdaddr_type = kAddressLePublic;
   if (bind(fd, reinterpret_cast<sockaddr*>(&local), sizeof(local)) < 0) {
     *error = std::string("bind: ") + std::strerror(errno);
+    close(fd);
+    return -1;
+  }
+
+  // The bud only talks over an encrypted link. The kernel pairs with it
+  // (Just Works) or uses the stored bond before connect() completes.
+  const BtSecurity security{kBtSecurityMedium, 0};
+  if (setsockopt(fd, kSolBluetooth, kBtSecurity, &security,
+                 sizeof(security)) < 0) {
+    *error = std::string("setsockopt(BT_SECURITY): ") + std::strerror(errno);
     close(fd);
     return -1;
   }

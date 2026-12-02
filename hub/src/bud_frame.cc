@@ -1,5 +1,8 @@
 #include "bud_frame.h"
 
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+
 #include <algorithm>
 #include <utility>
 
@@ -123,6 +126,9 @@ DecodeStatus DecodePayload(uint8_t header_value_type, Reader* in, Message* m) {
       m->age_ms = in->U32();
       break;
     case MessageType::kCommand:
+      ok = in->ReadValue(header_value_type, &m->value);
+      if (ok && !in->AtEnd()) m->duration_s = in->U16();
+      break;
     case MessageType::kApplied:
       ok = in->ReadValue(header_value_type, &m->value);
       break;
@@ -168,17 +174,11 @@ FrameCodec::FrameCodec(std::vector<uint8_t> key) : key_(std::move(key)) {}
 
 void FrameCodec::ComputeTag(const uint8_t* bytes, size_t size,
                             uint8_t* out) const {
-  uint64_t h = 1469598103934665603ULL;
-  for (uint8_t b : key_) {
-    h ^= b;
-    h *= 1099511628211ULL;
-  }
-  for (size_t i = 0; i < size; ++i) {
-    h ^= bytes[i];
-    h *= 1099511628211ULL;
-  }
-  for (size_t i = 0; i < kTagSize; ++i)
-    out[i] = static_cast<uint8_t>(h >> (8 * i));
+  uint8_t full[EVP_MAX_MD_SIZE];
+  unsigned int full_size = 0;
+  HMAC(EVP_sha256(), key_.data(), static_cast<int>(key_.size()), bytes, size,
+       full, &full_size);
+  std::copy(full, full + kTagSize, out);
 }
 
 Frame FrameCodec::Encode(const Message& m) const {
@@ -202,6 +202,10 @@ Frame FrameCodec::Encode(const Message& m) const {
       Put32(&payload, m.age_ms);
       break;
     case MessageType::kCommand:
+      PutValue(&payload, m.value);
+      header_value_type = m.value.type;
+      if (m.duration_s > 0) Put16(&payload, m.duration_s);
+      break;
     case MessageType::kApplied:
       PutValue(&payload, m.value);
       header_value_type = m.value.type;

@@ -1,7 +1,5 @@
-// Encodes and decodes the bud frames in shared/message_format.md.
-//
-// This matches the mock codec in hub/test/mock_hub_manager.h byte for byte,
-// including its FNV-1a tag. The tag is a prototype shortcut and is not a MAC.
+// Encodes and decodes the bud frames in shared/message_format.md, with the
+// tag the bud firmware uses: HMAC-SHA256 with the bud's key, cut to 8 bytes.
 #ifndef MITTY_HUB_SRC_BUD_FRAME_H_
 #define MITTY_HUB_SRC_BUD_FRAME_H_
 
@@ -85,6 +83,7 @@ struct Message {
   uint8_t member = 0;
 
   Value value;                  // READING, COMMAND, APPLIED
+  uint16_t duration_s = 0;      // COMMAND: how long to run, 0 for none
   uint32_t age_ms = 0;          // READING, MOMENT
   uint16_t firmware = 0;        // HELLO
   uint8_t socket_count = 0;     // HELLO
@@ -122,6 +121,9 @@ class FrameCodec {
 
   std::vector<uint8_t> key_;
 };
+
+// The length of a bud's key, in bytes.
+constexpr size_t kKeySize = 16;
 
 // Parses a key written as hex, such as "00112233aabbccdd". Returns false for
 // an empty string, an odd number of digits, or a character that isn't hex.

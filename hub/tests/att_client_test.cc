@@ -22,8 +22,7 @@ using Bytes = std::vector<uint8_t>;
 
 constexpr uint16_t kServiceStart = 0x0010;
 constexpr uint16_t kServiceEnd = 0x0018;
-constexpr uint16_t kToBudValue = 0x0012;
-constexpr uint16_t kFromBudValue = 0x0014;
+constexpr uint16_t kFrameValue = 0x0014;
 constexpr uint16_t kCccd = 0x0015;
 
 void Put16(Bytes* b, uint16_t x) {
@@ -37,15 +36,14 @@ uint16_t Get16(const uint8_t* p) {
 
 struct ServerOptions {
   uint16_t mtu = 185;
-  uint8_t to_bud_props = 0x0C;  // write without response, write
+  uint8_t frame_props = 0x18;  // write, notify, as on the demo bud
   bool has_service = true;
   bool asks_mtu_first = false;
-  bool one_characteristic_per_response = false;
   int write_response_delay_ms = 0;
 };
 
-// A bud's GATT server: the Mitty service with To bud, From bud, its CCCD,
-// and one unrelated characteristic.
+// A bud's GATT server: the Mitty service with the frame characteristic, its
+// CCCD, and one unrelated characteristic.
 class FakeBud {
  public:
   FakeBud(int fd, ServerOptions options) : fd_(fd), options_(options) {
@@ -70,11 +68,11 @@ class FakeBud {
     return received_;
   }
 
-  // Values written to To bud, in order.
+  // Values written to the frame characteristic, in order.
   std::vector<Bytes> Writes(uint8_t* opcode = nullptr) {
     std::vector<Bytes> out;
     for (const Bytes& p : Received()) {
-      if ((p[0] == 0x52 || p[0] == 0x12) && Get16(&p[1]) == kToBudValue) {
+      if ((p[0] == 0x52 || p[0] == 0x12) && Get16(&p[1]) == kFrameValue) {
         if (opcode) *opcode = p[0];
         out.emplace_back(p.begin() + 3, p.end());
       }
@@ -106,7 +104,7 @@ class FakeBud {
           std::lock_guard<std::mutex> lock(mu_);
           received_.push_back(pdu);
         }
-        if (pdu[0] == 0x12 && Get16(&pdu[1]) == kToBudValue) {
+        if (pdu[0] == 0x12 && Get16(&pdu[1]) == kFrameValue) {
           ++in_flight;
           if (in_flight > most_in_flight) most_in_flight = in_flight;
           due.push_back(Now() + options_.write_response_delay_ms);
@@ -167,13 +165,9 @@ class FakeBud {
       case 0x08: {  // Read By Type, characteristics
         const uint16_t start = Get16(&pdu[1]);
         Bytes rsp = {0x09, 21};
-        if (start <= 0x0011) {
-          Characteristic(&rsp, 0x0011, options_.to_bud_props, kToBudValue,
-                         ble::ToBudUuid());
-        }
-        if (start <= 0x0013 &&
-            (rsp.size() == 2 || !options_.one_characteristic_per_response)) {
-          Characteristic(&rsp, 0x0013, 0x10, kFromBudValue, ble::FromBudUuid());
+        if (start <= 0x0013) {
+          Characteristic(&rsp, 0x0013, options_.frame_props, kFrameValue,
+                         ble::FrameUuid());
         }
         if (rsp.size() == 2 && start <= 0x0016) {
           rsp = {0x09, 7};  // a 16-bit UUID characteristic
@@ -252,9 +246,9 @@ bool PumpUntil(ble::AttClient* att, F done,
 int main() {
   mitty_check::Run("parses UUIDs and addresses", [] {
     ble::Uuid128 u{};
-    CHECK(ble::ParseUuid("a6810001-2b2c-4b1c-85ab-b4459cc0f550", &u));
-    CHECK(u[15] == 0xA6 && u[14] == 0x81 && u[12] == 0x01 && u[0] == 0x50);
-    CHECK(!ble::ParseUuid("a6810001-2b2c", &u));
+    CHECK(ble::ParseUuid("6d697474-7900-4000-8000-0000000000a2", &u));
+    CHECK(u[15] == 0x6D && u[14] == 0x69 && u[12] == 0x74 && u[0] == 0xA2);
+    CHECK(!ble::ParseUuid("6d697474-7900", &u));
     std::array<uint8_t, 6> a{};
     CHECK(ble::ParseAddress("AA:bb:CC:01:02:03", &a));
     CHECK(a[0] == 0x03 && a[5] == 0xAA);
@@ -264,7 +258,9 @@ int main() {
 
   mitty_check::Run("sets up and writes frames without response", [] {
     Pair pair;
-    FakeBud bud(pair.fds[1], ServerOptions());
+    ServerOptions o;
+    o.frame_props = 0x1C;  // write without response, write, notify
+    FakeBud bud(pair.fds[1], o);
     ble::AttClient att(pair.fds[0]);
     CHECK(att.Setup(2000, kIgnore) == "");
     CHECK(att.mtu() == 185);
@@ -289,9 +285,9 @@ int main() {
     auto collect = [&](const uint8_t* d, size_t n) {
       frames.emplace_back(d, d + n);
     };
-    bud.Notify(kFromBudValue, {9, 8, 7});
+    bud.Notify(kFrameValue, {9, 8, 7});
     bud.Notify(0x0017, {1});  // a different characteristic
-    bud.Notify(kFromBudValue, {6}, 0x1D);
+    bud.Notify(kFrameValue, {6}, 0x1D);
     CHECK(PumpUntil(&att, [&] { return frames.size() == 2; }, collect));
     CHECK((frames[0] == Bytes{9, 8, 7}));
     CHECK((frames[1] == Bytes{6}));
@@ -306,7 +302,6 @@ int main() {
   mitty_check::Run("uses one write request at a time when it must", [] {
     Pair pair;
     ServerOptions o;
-    o.to_bud_props = 0x08;
     o.write_response_delay_ms = 30;
     FakeBud bud(pair.fds[1], o);
     ble::AttClient att(pair.fds[0]);
@@ -324,7 +319,6 @@ int main() {
     Pair pair;
     ServerOptions o;
     o.asks_mtu_first = true;
-    o.one_characteristic_per_response = true;
     FakeBud bud(pair.fds[1], o);
     ble::AttClient att(pair.fds[0]);
     CHECK(att.Setup(2000, kIgnore) == "");

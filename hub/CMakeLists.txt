@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(mitty_hub CXX)
+project(mitty_hub C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,12 @@ endif()
 add_compile_options(-Wall -Wextra -Wpedantic)
 
 find_package(Threads REQUIRED)
+# Homebrew keeps OpenSSL out of the default search path.
+if(APPLE AND NOT OPENSSL_ROOT_DIR)
+  execute_process(COMMAND brew --prefix openssl@3 OUTPUT_VARIABLE OPENSSL_ROOT_DIR
+                  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 
 add_library(hubcore
         src/json.cpp
@@ -25,7 +31,7 @@ add_library(hubcore
         src/att_client.cc
         src/ble_linux.cc)
 target_include_directories(hubcore PUBLIC src)
-target_link_libraries(hubcore PUBLIC Threads::Threads)
+target_link_libraries(hubcore PUBLIC Threads::Threads OpenSSL::Crypto)
 
 add_executable(mitty-hub src/main.cpp)
 target_link_libraries(mitty-hub PRIVATE hubcore)
@@ -35,7 +41,8 @@ add_executable(hub-tests tests/test_hub.cpp)
 target_link_libraries(hub-tests PRIVATE hubcore)
 add_test(NAME hub-tests COMMAND hub-tests)
 
-add_executable(bud-frame-test tests/bud_frame_test.cc)
+# Built with the bud's own codec, to check the two sides agree.
+add_executable(bud-frame-test tests/bud_frame_test.cc ../buds/src/protocol/mitty_message.c)
 target_link_libraries(bud-frame-test PRIVATE hubcore)
 add_test(NAME bud-frame-test COMMAND bud-frame-test)
 

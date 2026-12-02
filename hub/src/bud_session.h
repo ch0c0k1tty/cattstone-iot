@@ -28,9 +28,9 @@ class FrameLink {
 struct BudSessionConfig {
   std::string bud_id = "windowsill";
   std::vector<uint8_t> key;
-  // DESCRIBE component type ID -> hub part ID.
-  std::map<uint16_t, std::string> part_by_type = {
-      {0x0001, "fern-soil"}, {0x0002, "tank"}, {0x0003, "plant-pump"}};
+  // DESCRIBE component type ID -> hub part ID, as in buds/demo_bud.
+  std::map<uint16_t, std::string> part_by_type = {{0x0001, "fern-soil"},
+                                                  {0x0002, "plant-pump"}};
   // How long to wait for an ACK before sending a COMMAND again.
   int64_t resend_interval_ms = 1000;
 };
@@ -77,6 +77,7 @@ class BudSession : public BudTransport {
     uint32_t counter = 0;
     std::string command_id;
     bool on = false;
+    uint16_t duration_s = 0;
     int64_t expires_at_ms = 0;
     int64_t last_sent_ms = 0;
     bool acked = false;

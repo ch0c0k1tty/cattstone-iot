@@ -69,7 +69,7 @@ The bud must follow [shared/ble_transport.md](../shared/ble_transport.md). Find 
 | Option | Meaning |
 |---|---|
 | `--sim` | Use the simulated bud. Use this or `--ble`. |
-| `--ble <address>` | Connect to a real bud over BLE (Linux only). Needs `MITTY_BUD_KEY` set to the bud's key in hex. |
+| `--ble <address>` | Connect to a real bud over BLE (Linux only). Needs `MITTY_BUD_KEY` set to the bud's 16-byte key as 32 hex digits. |
 | `--ble-random-address` | The bud's address is random, not public. |
 | `--static-dir <path>` | Serve the built dashboard from this folder. |
 | `--dev` | Adds `POST /dev/sim` (change soil, tank, online). Only with `--sim`, and only on 127.0.0.1. |
@@ -112,13 +112,13 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 | `scripts/sim-demo.sh` | Drives the simulated bud through its failure cases |
 | `src/json.*` | Small JSON reader/writer |
 | `tests/test_hub.cpp` | Hub, API, and simulation checks, no framework needed |
-| `tests/bud_frame_test.cc` | Frame codec, checked against the mock in `test/mock_hub_manager.h` |
+| `tests/bud_frame_test.cc` | Frame codec, checked against the bud's codec in `buds/src/protocol` |
 | `tests/bud_session_test.cc` | Bud session with a fake bud |
 | `tests/att_client_test.cc` | GATT client against a fake bud over a socket pair |
 
 ## Not done yet
 
-- BLE pairing and encryption. The hub connects to the address it's given and shares one key with the bud (see `shared/ble_transport.md`).
+- Choosing a bud and a pairing window. The hub connects to the address it's given, pairs with Just Works, and takes the bud's key from `MITTY_BUD_KEY` (see `shared/ble_transport.md`).
 - WebSocket live updates. The dashboard polls every 5 seconds (one `/space` call plus one history call per part).
 - Saving history to disk. A restart loses history and starts with unknown readings and no timed run. Automations are the only thing kept, with `--data-dir`.
 - TLS, accounts, sessions, PIN login, login rate limits. One shared bearer token only, kept in the browser tab's session storage over plain HTTP.

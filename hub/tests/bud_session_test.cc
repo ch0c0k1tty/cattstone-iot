@@ -18,10 +18,11 @@ using mitty::CommandResult;
 using mitty::Hub;
 using mitty::Part;
 
-const std::vector<uint8_t> kKey = {1, 2, 3, 4, 5, 6, 7, 8};
-constexpr uint16_t kSoil = 11;
-constexpr uint16_t kTank = 12;
-constexpr uint16_t kPump = 13;
+const std::vector<uint8_t> kKey = {1, 2,  3,  4,  5,  6,  7,  8,
+                                   9, 10, 11, 12, 13, 14, 15, 16};
+// The demo bud's components. It has no tank sensor.
+constexpr uint16_t kSoil = 4;
+constexpr uint16_t kPump = 5;
 
 class ManualClock : public mitty::Clock {
  public:
@@ -42,9 +43,16 @@ class FakeLink : public mitty::FrameLink {
 // A hub, a session, and a fake bud that writes frames to the session.
 class Rig {
  public:
-  Rig() : session_(Config(), 5000), hub(clock, session_), codec(kKey) {
+  Rig() : session_(Config(), 5000), hub(clock, session_, Watering()), codec(kKey) {
     session_.SetLink(&link);
     hub.loadDemoHousehold();
+  }
+
+  // The demo bud has no tank sensor, so the hub fakes the tank level.
+  static mitty::WateringConfig Watering() {
+    mitty::WateringConfig w;
+    w.demoFixedTank = true;
+    return w;
   }
 
   static BudSessionConfig Config() {
@@ -85,7 +93,7 @@ class Rig {
     bud::Message m;
     m.type = bud::MessageType::kHello;
     m.flags = bud::kAckRequired;
-    m.socket_count = 3;
+    m.socket_count = 2;
     return m;
   }
 
@@ -125,16 +133,14 @@ class Rig {
   }
 
   // Connects and runs the start-up exchange from shared/ble_transport.md.
-  void Connect(double soil = 50, double tank = 60) {
+  void Connect(double soil = 50) {
     session_.OnConnected();
     Step();
     FromBud(Hello());
     FromBud(Describe(kSoil, 0x0001));
-    FromBud(Describe(kTank, 0x0002));
-    FromBud(Describe(kPump, 0x0003));
+    FromBud(Describe(kPump, 0x0002));
     FromBud(Applied(false));
     FromBud(Reading(kSoil, static_cast<int32_t>(soil * 1000)));
-    FromBud(Reading(kTank, static_cast<int32_t>(tank * 1000)));
   }
 
   void Disconnect() {
@@ -209,24 +215,24 @@ int main() {
   mitty_check::Run("start-up exchange ACKs, syncs, and fills in parts", [] {
     Rig r;
     r.link.sent.clear();
-    r.Connect(42.5, 61.25);
+    r.Connect(42.5);
     std::vector<bud::Message> all;
     for (const bud::Frame& f : r.link.sent)
       all.push_back(r.codec.Decode(f).message);
-    // ACK(hello), ACK(describe soil), SYNC, ACK x2 describes, ACK(applied).
-    CHECK(all.size() == 6);
+    // ACK(hello), ACK(describe soil), SYNC, ACK(describe pump), ACK(applied).
+    CHECK(all.size() == 5);
     CHECK(IsAckOf(all[0], 1));
     CHECK(IsAckOf(all[1], 2));
     CHECK(all[2].type == bud::MessageType::kSync);
     CHECK(all[2].sync.empty());
-    CHECK(IsAckOf(all[5], 5));
+    CHECK(IsAckOf(all[4], 4));
     for (size_t i = 1; i < all.size(); ++i)
       CHECK(all[i].counter > all[i - 1].counter);
 
     CHECK(r.BudOnline());
     CHECK(r.GetPart("fern-soil").everReported);
     CHECK(r.GetPart("fern-soil").value == 42.5);
-    CHECK(r.GetPart("tank").value == 61.25);
+    CHECK(r.GetPart("tank").value == 50);  // the demo value
     CHECK(r.GetPart("plant-pump").reported == std::string("off"));
   });
 
@@ -240,6 +246,7 @@ int main() {
     CHECK(cmd.component == kPump);
     CHECK(cmd.member == 1);
     CHECK(cmd.value.type == bud::ValueType::kBool && cmd.value.number == 1);
+    CHECK(cmd.duration_s == 10);  // the bud's timer ends the run
     CHECK(cmd.flags & bud::kAckRequired);
     CHECK(!(cmd.flags & bud::kRetransmit));
 

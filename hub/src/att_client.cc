@@ -151,13 +151,10 @@ Uuid128 MustParse(const char* text) {
 }  // namespace
 
 Uuid128 BudServiceUuid() {
-  return MustParse("a6810001-2b2c-4b1c-85ab-b4459cc0f550");
+  return MustParse("6d697474-7900-4000-8000-000000000001");
 }
-Uuid128 ToBudUuid() {
-  return MustParse("a6810002-2b2c-4b1c-85ab-b4459cc0f550");
-}
-Uuid128 FromBudUuid() {
-  return MustParse("a6810003-2b2c-4b1c-85ab-b4459cc0f550");
+Uuid128 FrameUuid() {
+  return MustParse("6d697474-7900-4000-8000-000000000002");
 }
 
 AttClient::AttClient(int fd) : fd_(fd) {
@@ -227,8 +224,8 @@ bool AttClient::HandleIncoming(const std::vector<uint8_t>& pdu,
   if (pdu.empty()) return false;
   const uint8_t opcode = pdu[0];
   if (opcode == kNotification || opcode == kIndication) {
-    if (pdu.size() >= 3 && Get16(&pdu[1]) == from_bud_handle_ &&
-        from_bud_handle_ != 0) {
+    if (pdu.size() >= 3 && Get16(&pdu[1]) == frame_handle_ &&
+        frame_handle_ != 0) {
       on_frame(pdu.data() + 3, pdu.size() - 3);
     }
     if (opcode == kIndication) SendPdu({kConfirmation});
@@ -331,11 +328,10 @@ std::string AttClient::Setup(int timeout_ms, const FrameHandler& on_frame) {
   struct Characteristic {
     uint16_t decl = 0, value = 0;
     uint8_t props = 0;
-    bool is_to_bud = false, is_from_bud = false;
+    bool is_frame = false;
   };
   std::vector<Characteristic> chars;
-  const Uuid128 to_bud = ToBudUuid();
-  const Uuid128 from_bud = FromBudUuid();
+  const Uuid128 frame = FrameUuid();
   uint32_t start = service_start;
   while (start <= service_end) {
     req = {kReadByTypeRequest};
@@ -354,9 +350,7 @@ std::string AttClient::Setup(int timeout_ms, const FrameHandler& on_frame) {
       c.props = rsp[i + 2];
       c.value = Get16(&rsp[i + 3]);
       if (len == 21) {
-        c.is_to_bud = std::equal(to_bud.begin(), to_bud.end(), &rsp[i + 5]);
-        c.is_from_bud =
-            std::equal(from_bud.begin(), from_bud.end(), &rsp[i + 5]);
+        c.is_frame = std::equal(frame.begin(), frame.end(), &rsp[i + 5]);
       }
       chars.push_back(c);
       last = c.decl;
@@ -367,29 +361,24 @@ std::string AttClient::Setup(int timeout_ms, const FrameHandler& on_frame) {
 
   uint16_t cccd_search_end = service_end;
   for (size_t i = 0; i < chars.size(); ++i) {
-    if (chars[i].is_to_bud) {
-      to_bud_handle_ = chars[i].value;
-      write_command_ = chars[i].props & kPropWriteWithoutResponse;
-      if (!write_command_ && !(chars[i].props & kPropWrite)) {
-        return "the To bud characteristic can't be written";
-      }
+    if (!chars[i].is_frame) continue;
+    frame_handle_ = chars[i].value;
+    write_command_ = chars[i].props & kPropWriteWithoutResponse;
+    if (!write_command_ && !(chars[i].props & kPropWrite)) {
+      return "the frame characteristic can't be written";
     }
-    if (chars[i].is_from_bud) {
-      from_bud_handle_ = chars[i].value;
-      if (!(chars[i].props & kPropNotify)) {
-        return "the From bud characteristic doesn't notify";
-      }
-      cccd_search_end = i + 1 < chars.size()
-                            ? static_cast<uint16_t>(chars[i + 1].decl - 1)
-                            : service_end;
+    if (!(chars[i].props & kPropNotify)) {
+      return "the frame characteristic doesn't notify";
     }
+    cccd_search_end = i + 1 < chars.size()
+                          ? static_cast<uint16_t>(chars[i + 1].decl - 1)
+                          : service_end;
   }
-  if (to_bud_handle_ == 0) return "the bud has no To bud characteristic";
-  if (from_bud_handle_ == 0) return "the bud has no From bud characteristic";
+  if (frame_handle_ == 0) return "the bud has no frame characteristic";
 
   // 4. Its notification switch (CCCD).
   uint16_t cccd = 0;
-  start = static_cast<uint32_t>(from_bud_handle_) + 1;
+  start = static_cast<uint32_t>(frame_handle_) + 1;
   while (cccd == 0 && start <= cccd_search_end) {
     req = {kFindInformationRequest};
     Put16(&req, static_cast<uint16_t>(start));
@@ -407,7 +396,7 @@ std::string AttClient::Setup(int timeout_ms, const FrameHandler& on_frame) {
     if (last == 0 || last >= cccd_search_end) break;
     start = static_cast<uint32_t>(last) + 1;
   }
-  if (cccd == 0) return "the From bud characteristic has no CCCD (0x2902)";
+  if (cccd == 0) return "the frame characteristic has no CCCD (0x2902)";
 
   // 5. Turn on notifications.
   req = {kWriteRequest};
@@ -430,7 +419,7 @@ void AttClient::FlushOutbox() {
     }
     if (frame.size() + 3 > mtu_) continue;  // can't happen with MTU >= 67
     std::vector<uint8_t> pdu = {write_command_ ? kWriteCommand : kWriteRequest};
-    Put16(&pdu, to_bud_handle_);
+    Put16(&pdu, frame_handle_);
     pdu.insert(pdu.end(), frame.begin(), frame.end());
     if (!SendPdu(pdu)) return;
     if (!write_command_) {

@@ -19,13 +19,13 @@ namespace ble {
 
 using Uuid128 = std::array<uint8_t, 16>;  // little-endian, as ATT sends it
 
-// Parses "a6810001-2b2c-4b1c-85ab-b4459cc0f550".
+// Parses "6d697474-7900-4000-8000-000000000001".
 bool ParseUuid(const std::string& text, Uuid128* out);
 
-// The UUIDs from shared/ble_transport.md.
+// The UUIDs from shared/ble_transport.md. One characteristic carries frames
+// both ways: the hub writes to it, and the bud notifies it.
 Uuid128 BudServiceUuid();
-Uuid128 ToBudUuid();
-Uuid128 FromBudUuid();
+Uuid128 FrameUuid();
 
 constexpr uint16_t kRequestedMtu = 247;
 // A 64-byte frame needs 3 more bytes for the ATT header.
@@ -41,7 +41,7 @@ class AttClient {
   AttClient(const AttClient&) = delete;
   AttClient& operator=(const AttClient&) = delete;
 
-  // Sets the MTU, finds the bud service and its two characteristics, and
+  // Sets the MTU, finds the bud service and its frame characteristic, and
   // turns on notifications. Returns "" on success, or what went wrong.
   // Frames that arrive during setup go to `on_frame`.
   std::string Setup(int timeout_ms, const FrameHandler& on_frame);
@@ -81,8 +81,7 @@ class AttClient {
   int wake_[2] = {-1, -1};
   uint16_t mtu_ = 23;
   bool mtu_agreed_ = false;
-  uint16_t to_bud_handle_ = 0;
-  uint16_t from_bud_handle_ = 0;
+  uint16_t frame_handle_ = 0;
   bool write_command_ = false;
   bool request_in_flight_ = false;  // a Write Request waiting for a response
   int64_t request_sent_ms_ = 0;

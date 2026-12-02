@@ -1,12 +1,13 @@
 #include "bud_session.h"
 
+#include <algorithm>
 #include <iostream>
 #include <utility>
 
 namespace mitty {
 namespace {
 
-constexpr uint16_t kPumpType = 0x0003;
+constexpr uint16_t kPumpType = 0x0002;
 constexpr uint8_t kMainMember = 1;
 
 }  // namespace
@@ -226,7 +227,7 @@ void BudSession::HandleApplied(Hub& hub, const bud::Message& m) {
 
   // An APPLIED answers our COMMAND if it came after the ACK, or if it matches
   // the command (the ACK may have been lost). Anything else is the bud acting
-  // on its own, like its 30-second stop.
+  // on its own, like its timer ending a run.
   std::string command_id;
   const bool on = m.value.number != 0;
   const auto out = outstanding_.find(m.component);
@@ -271,6 +272,11 @@ void BudSession::StartCommand(const OutputRequest& request, int64_t now_ms) {
   out.counter = next_counter_++;
   out.command_id = request.commandId;
   out.on = request.state == "on";
+  // The bud runs the pump only for a stated time, and refuses an on without one.
+  if (out.on) {
+    out.duration_s = static_cast<uint16_t>(
+        std::clamp(request.durationSeconds, 0, 0xFFFF));
+  }
   out.expires_at_ms = request.expiresAtMs;
   out.last_sent_ms = now_ms;
   outstanding_[component->second] = out;  // replaces an older command
@@ -304,6 +310,7 @@ void BudSession::SendCommand(uint16_t component, const Outstanding& out,
   m.component = component;
   m.member = kMainMember;
   m.value = bud::Value{bud::ValueType::kBool, out.on ? 1 : 0};
+  m.duration_s = out.duration_s;
   const bud::Frame frame = codec_.Encode(m);
   if (link_ && link_->SendFrame(frame)) ++stats_.frames_out;
 }

@@ -84,8 +84,9 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> budKey;
     if (ble) {
         const char* keyEnv = std::getenv("MITTY_BUD_KEY");
-        if (!keyEnv || !bud::ParseHexKey(keyEnv, &budKey)) {
-            std::cerr << "Set MITTY_BUD_KEY to the bud's key in hex, such as 00112233445566778899aabbccddeeff.\n";
+        if (!keyEnv || !bud::ParseHexKey(keyEnv, &budKey) || budKey.size() != bud::kKeySize) {
+            std::cerr << "Set MITTY_BUD_KEY to the bud's 16-byte key as 32 hex digits, such as\n"
+                         "6d697474792d64656d6f2d6b65793031 for the demo bud.\n";
             return 2;
         }
     }
