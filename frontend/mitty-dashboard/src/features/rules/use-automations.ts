@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useReducer, useState} from 'react';
 
 import {HUB_MODE, HubAuthError} from '@/features/hub/token.ts';
 
@@ -35,6 +35,30 @@ export function newRuleId(taken: string[]): string {
   return `r${Math.max(0, ...numbers) + 1}`;
 }
 
+/**
+ * Runs one write per key at a time. A write asked for while its key is busy is
+ * refused and returns false, so it never sends a body built before the
+ * pending write's result arrived. `onChange` is told when a key starts or
+ * stops being busy.
+ */
+export function oneAtATime(onChange: () => void) {
+  const busy = new Set<string>();
+  return {
+    busy: (key: string) => busy.has(key),
+    async run(key: string, write: () => Promise<boolean>) {
+      if (busy.has(key)) return false;
+      busy.add(key);
+      onChange();
+      try {
+        return await write();
+      } finally {
+        busy.delete(key);
+        onChange();
+      }
+    },
+  };
+}
+
 /** Loads the stored document into the page, or the reason it could not. */
 function loadInto(
   setSaved: (doc: RuleDocument) => void,
@@ -53,6 +77,8 @@ export function useAutomations() {
   const [loadError, setLoadError] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string, Draft[]>>({});
   const [problems, setProblems] = useState<Record<string, Problem | null>>({});
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const [writes] = useState(() => oneAtATime(rerender));
 
   useEffect(() => {
     if (!saved) void loadInto(setSaved, setLoadError);
@@ -68,22 +94,25 @@ export function useAutomations() {
   /**
    * Runs one storage call. On success it applies `change` to the page's copy
    * and clears the problem under `key`. On failure it keeps everything as it
-   * was, records the problem, and returns false.
+   * was, records the problem, and returns false. While a call under `key`
+   * is pending, another is refused and returns false.
    */
-  async function write(
+  function write(
     key: string,
     action: () => Promise<void>,
     change: (automations: Automation[]) => Automation[],
   ) {
-    try {
-      await action();
-    } catch (error) {
-      setProblems(all => ({...all, [key]: problemFrom(error)}));
-      return false;
-    }
-    setSaved(doc => doc && {...doc, automations: change(doc.automations)});
-    setProblems(all => ({...all, [key]: null}));
-    return true;
+    return writes.run(key, async () => {
+      try {
+        await action();
+      } catch (error) {
+        setProblems(all => ({...all, [key]: problemFrom(error)}));
+        return false;
+      }
+      setSaved(doc => doc && {...doc, automations: change(doc.automations)});
+      setProblems(all => ({...all, [key]: null}));
+      return true;
+    });
   }
 
   const replace = (next: Automation) => (list: Automation[]) =>
@@ -111,6 +140,8 @@ export function useAutomations() {
     automations,
     draftsOf,
     problemOf: (key: string) => problems[key] ?? null,
+    /** Whether a write under this key is waiting for storage. */
+    busy: writes.busy,
 
     /** Adds an automation and returns its id, or undefined when storage refused it. */
     async addAutomation(name: string): Promise<string | undefined> {

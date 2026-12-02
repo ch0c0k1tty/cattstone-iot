@@ -95,6 +95,7 @@ function AutomationRules({
   };
 
   const drafts = store.draftsOf(automation.id);
+  const busy = store.busy(automation.id);
   const problem = store.problemOf(automation.id);
   const problemFor = (ruleId: string) =>
     problem?.ruleId === ruleId ? problem.message : undefined;
@@ -115,7 +116,12 @@ function AutomationRules({
     <section className="space-y-3" aria-label={automation.name}>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">{automation.name}</h2>
-        <Button variant="ghost" size="sm" onClick={deleteAutomation}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={deleteAutomation}
+        >
           Delete automation
         </Button>
         <div className="ml-auto flex items-center gap-3">
@@ -125,7 +131,7 @@ function AutomationRules({
             </span>
           )}
           <Button
-            disabled={!drafts.some(toRule)}
+            disabled={busy || !drafts.some(toRule)}
             onClick={() => store.save(automation.id)}
           >
             Save
@@ -139,6 +145,7 @@ function AutomationRules({
           key={draft.id}
           draft={draft}
           unsaved={draftOf(draft.id) !== undefined}
+          busy={busy}
           problem={problemFor(draft.id)}
           open={open?.ruleId === draft.id ? open.key : null}
           onOpen={key => setOpen(key ? {ruleId: draft.id, key} : null)}

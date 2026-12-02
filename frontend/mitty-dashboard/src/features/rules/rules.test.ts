@@ -21,7 +21,7 @@ import {stubBrowser, stubFetch} from '@/test/hub-stubs.ts';
 
 import {hubRules, problemFrom} from './hub-rules.ts';
 import {load, localRules, SAMPLE} from './storage.ts';
-import {newId, newRuleId} from './use-automations.ts';
+import {newId, newRuleId, oneAtATime} from './use-automations.ts';
 
 const plain = (list: Token[]) =>
   list
@@ -50,6 +50,26 @@ describe('unitOf', () => {
   it("reads a duration's unit, or seconds without one", () => {
     expect(unitOf('5m')).toBe('m');
     expect(unitOf(undefined)).toBe('s');
+  });
+});
+
+describe('oneAtATime', () => {
+  it('refuses a second write to the same key until the first settles', async () => {
+    let finish = () => {};
+    const writes = oneAtATime(() => {});
+    const first = writes.run(
+      'a',
+      () => new Promise<boolean>(resolve => (finish = () => resolve(true))),
+    );
+    expect(writes.busy('a')).toBe(true);
+    const second = vi.fn(() => Promise.resolve(true));
+    expect(await writes.run('a', second)).toBe(false);
+    expect(second).not.toHaveBeenCalled();
+    expect(await writes.run('b', () => Promise.resolve(true))).toBe(true);
+    finish();
+    expect(await first).toBe(true);
+    expect(writes.busy('a')).toBe(false);
+    expect(await writes.run('a', second)).toBe(true);
   });
 });
 

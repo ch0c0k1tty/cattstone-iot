@@ -76,6 +76,7 @@ export function Sentence({
 export function RuleCard({
   draft,
   unsaved,
+  busy = false,
   problem,
   open,
   onOpen,
@@ -85,6 +86,8 @@ export function RuleCard({
 }: {
   draft: Draft;
   unsaved: boolean;
+  /** Whether a write to this rule's automation is pending, which holds off deleting it. */
+  busy?: boolean;
   /** Why storage refused this rule, shown under it. */
   problem?: string;
   open: string | null;
@@ -122,6 +125,7 @@ export function RuleCard({
             variant="ghost"
             size="icon-sm"
             aria-label="Delete rule"
+            disabled={busy}
             onClick={onDelete}
           >
             <Trash2 />
