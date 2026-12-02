@@ -58,6 +58,10 @@ export function durationSeconds(duration: Duration): number | undefined {
   return Number(match[1]) * SECONDS[match[2] as keyof typeof SECONDS];
 }
 
+/** A duration's unit letter, or seconds when there is no duration. */
+export const unitOf = (duration: Duration | undefined): string =>
+  duration?.slice(-1) ?? 's';
+
 const plural = new Intl.PluralRules('en-US');
 
 /** "10 secs", "30 mins", "1 hr 30 mins": at most two units. */
