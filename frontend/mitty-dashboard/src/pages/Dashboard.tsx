@@ -4,12 +4,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Render } from "@/lib/renders";
 import { getHubToken, HubAuthError, notifyHubAuthLost } from "@/features/hub/token";
 import { HUB_MODE } from "@/features/hub/token";
+import { AlertTriangle } from "lucide-react";
 
 type HealthStatus = "ok" | "error" | "unknown";
+
+interface WireSpace {
+  faults: Array<{ message: string }>;
+}
 
 export function Dashboard() {
   const [healthStatus, setHealthStatus] = useState<HealthStatus>("unknown");
   const [loading, setLoading] = useState(true);
+  const [faults, setFaults] = useState<string[]>([]);
+  const [faultsLoading, setFaultsLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
 
@@ -35,6 +42,46 @@ export function Dashboard() {
 
     checkHealth();
     const interval = setInterval(checkHealth, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Poll faults
+  useEffect(() => {
+    if (!HUB_MODE) return;
+
+    async function fetchFaults() {
+      setFaultsLoading(true);
+      try {
+        const token = getHubToken();
+        if (!token) {
+          notifyHubAuthLost();
+          throw new HubAuthError();
+        }
+
+        const response = await fetch("/api/v1/space", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (response.status === 401) {
+          notifyHubAuthLost();
+          throw new HubAuthError();
+        }
+
+        if (response.ok) {
+          const data = (await response.json()) as WireSpace;
+          setFaults(data.faults.map((fault) => fault.message));
+        }
+      } catch (error) {
+        if (!(error instanceof HubAuthError)) {
+          console.error("Failed to fetch faults:", error);
+        }
+      } finally {
+        setFaultsLoading(false);
+      }
+    }
+
+    fetchFaults();
+    const interval = setInterval(fetchFaults, 10000);
     return () => clearInterval(interval);
   }, []);
 
@@ -102,7 +149,7 @@ export function Dashboard() {
                 : "bg-muted text-muted-foreground"
           }`}
         >
-          <div className="size-12 flex-shrink-0">
+          <div className="render-lg">
             <Render
               name={
                 healthStatus === "ok"
@@ -130,6 +177,34 @@ export function Dashboard() {
             </div>
           </div>
         </div>
+
+        {/* Issues Card */}
+        {HUB_MODE && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                {faults.length > 0 && <AlertTriangle className="size-5 text-destructive" />}
+                Issues
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {faultsLoading ? (
+                <p className="text-sm text-muted-foreground">Loading...</p>
+              ) : faults.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No issues found 🎉</p>
+              ) : (
+                <ul className="space-y-2">
+                  {faults.map((fault, index) => (
+                    <li key={index} className="text-sm flex gap-2">
+                      <span className="text-destructive">•</span>
+                      <span>{fault}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Test Action Button */}
         {HUB_MODE && (
