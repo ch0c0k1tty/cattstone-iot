@@ -1,0 +1,178 @@
+import {useState, type FormEvent} from 'react';
+
+import {Button} from '@/components/ui/button.tsx';
+import {Card} from '@/components/ui/card.tsx';
+import {Input} from '@/components/ui/input.tsx';
+import {
+  fromRule,
+  newDraft,
+  toRule,
+  type Draft,
+  type Shape,
+} from '@/features/rules/draft.ts';
+import type {Automation} from '@/features/rules/format.ts';
+import {RuleCard, Sentence} from '@/features/rules/RuleCard.tsx';
+import {firstHole, openerKey} from '@/features/rules/sentence.ts';
+import {useAutomations} from '@/features/rules/use-automations.ts';
+
+const SHAPES: Shape[] = ['while', 'every', 'at'];
+
+export function Automations() {
+  const store = useAutomations();
+  const [selectedId, setSelectedId] = useState<string>();
+
+  const automation =
+    store.automations.find(a => a.id === selectedId) ?? store.automations[0];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">Automations</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Rules that look after your space on their own.
+        </p>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
+        <nav className="flex flex-col gap-1" aria-label="Automations">
+          {store.automations.map(a => (
+            <Button
+              key={a.id}
+              variant={a.id === automation?.id ? 'secondary' : 'ghost'}
+              className="justify-start"
+              aria-current={a.id === automation?.id ? 'page' : undefined}
+              onClick={() => setSelectedId(a.id)}
+            >
+              {a.name}
+            </Button>
+          ))}
+          <NewAutomation
+            onAdd={name => setSelectedId(store.addAutomation(name))}
+          />
+        </nav>
+
+        {automation ? (
+          <AutomationRules
+            key={automation.id}
+            automation={automation}
+            store={store}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Add an automation to start.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AutomationRules({
+  automation,
+  store,
+}: {
+  automation: Automation;
+  store: ReturnType<typeof useAutomations>;
+}) {
+  // The one open menu: a rule, and a token's key within it.
+  const [open, setOpen] = useState<{ruleId: string; key: string} | null>(null);
+
+  const openNextHole = (draft: Draft) => {
+    const hole = firstHole(draft);
+    setOpen(hole ? {ruleId: draft.id, key: openerKey(hole)} : null);
+  };
+
+  const drafts = store.draftsOf(automation.id);
+  const draftOf = (id: string) => drafts.find(d => d.id === id);
+  // Saved rules show their draft while they have one. New drafts come last.
+  const cards = [
+    ...automation.rules.map(rule => draftOf(rule.id) ?? fromRule(rule)),
+    ...drafts.filter(d => !automation.rules.some(r => r.id === d.id)),
+  ];
+
+  const deleteAutomation = () => {
+    if (window.confirm(`Delete ${automation.name} and all its rules?`)) {
+      store.deleteAutomation(automation.id);
+    }
+  };
+
+  return (
+    <section className="space-y-3" aria-label={automation.name}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-xl font-semibold">{automation.name}</h2>
+        <Button variant="ghost" size="sm" onClick={deleteAutomation}>
+          Delete automation
+        </Button>
+        <div className="ml-auto flex items-center gap-3">
+          {drafts.length > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {drafts.length} unsaved
+            </span>
+          )}
+          <Button
+            disabled={!drafts.some(toRule)}
+            onClick={() => store.save(automation.id)}
+          >
+            Save
+          </Button>
+        </div>
+      </div>
+
+      {cards.map(draft => (
+        <RuleCard
+          key={draft.id}
+          draft={draft}
+          unsaved={draftOf(draft.id) !== undefined}
+          open={open?.ruleId === draft.id ? open.key : null}
+          onOpen={key => setOpen(key ? {ruleId: draft.id, key} : null)}
+          onChange={next => {
+            store.putDraft(automation.id, next);
+            openNextHole(next);
+          }}
+          onDiscard={() => store.discardDraft(automation.id, draft.id)}
+          onDelete={() => {
+            if (window.confirm('Delete this rule?')) {
+              store.deleteRule(automation.id, draft.id);
+            }
+          }}
+        />
+      ))}
+
+      <Card className="gap-1 px-4">
+        <p className="text-xs text-muted-foreground">Add a rule</p>
+        {SHAPES.map(shape => (
+          <button
+            key={shape}
+            className="cursor-pointer rounded-md px-2 text-left hover:bg-accent"
+            onClick={() => openNextHole(store.addDraft(automation.id, shape))}
+          >
+            <Sentence draft={newDraft(shape, '')} />
+          </button>
+        ))}
+      </Card>
+    </section>
+  );
+}
+
+function NewAutomation({onAdd}: {onAdd: (name: string) => void}) {
+  const [name, setName] = useState('');
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    onAdd(name.trim());
+    setName('');
+  };
+  return (
+    <form className="mt-2 flex gap-1" onSubmit={submit}>
+      <Input
+        value={name}
+        placeholder="New automation"
+        aria-label="New automation name"
+        onChange={event => setName(event.target.value)}
+      />
+      <Button type="submit" variant="outline" disabled={!name.trim()}>
+        Add
+      </Button>
+    </form>
+  );
+}

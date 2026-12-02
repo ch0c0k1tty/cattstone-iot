@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 
+import { Automations } from "@/pages/Automations.tsx";
 import { Parts } from "@/pages/Parts.tsx";
 import { SignIn } from "@/features/hub/SignIn.tsx";
 import { useHubSession } from "@/features/hub/use-hub-session.ts";
@@ -129,12 +130,7 @@ export default function App() {
                     />
                 )}
 
-                {page === "automations" && (
-                    <Placeholder
-                        title="Automations"
-                        description="Create and manage automated actions for your builds."
-                    />
-                )}
+                {page === "automations" && <Automations />}
 
                 {page === "parts" && <Parts />}
               </>
