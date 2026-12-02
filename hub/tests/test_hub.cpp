@@ -1,4 +1,5 @@
 // Self-contained tests: no test framework needed. Run with ./hub-tests
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -6,9 +7,13 @@
 #include <functional>
 #include <vector>
 
+#include <sys/resource.h>
+
 #include "api.hpp"
+#include "automations.hpp"
 #include "hub.hpp"
 #include "json.hpp"
+#include "rule_check.hpp"
 #include "sim.hpp"
 #include "static_site.hpp"
 
@@ -74,6 +79,65 @@ static void test(const char* name, const std::function<void()>& fn) {
 static HttpRequest authedGet(const std::string& path, const std::string& query = "") {
     HttpRequest r; r.method = "GET"; r.path = path; r.query = query;
     r.headers["authorization"] = "Bearer secret-token-1234";
+    return r;
+}
+
+static std::vector<RulePart> demoRuleParts() {
+    return {{"fern-soil", true, "%", "", 0, "Fern soil"}, {"tank", true, "%", "", 0, "Tank"},
+            {"plant-pump", false, "", "off", 30, "Plant pump"}};
+}
+
+// An automation "water-fern" holding the given rules (comma-separated JSON objects).
+static Json automationWith(const std::string& rules) {
+    return *Json::parse(R"({"id":"water-fern","name":"Water fern","rules":[)" + rules + "]}");
+}
+
+static const char* kExampleRules =
+    R"({"id":"r1","kind":"when","trigger":{"every":"30m"},"onlyIf":{"reading":"fern-soil","below":30},)"
+    R"("do":[{"part":"plant-pump","value":"on","for":"10s"}]},)"
+    R"({"id":"r2","kind":"never","part":"plant-pump","value":"on","while":{"reading":"tank","below":15}},)"
+    R"({"id":"r3","kind":"alert","message":"Refill the plant tank","while":{"reading":"tank","below":15}})";
+
+// The rule id of the first problem in an automation holding one rule, or "ok" when there is none.
+static std::string problemIn(const std::string& rules, const Json* stored = nullptr) {
+    auto p = checkAutomation(automationWith(rules), demoRuleParts(), stored);
+    if (!p) return "ok";
+    if (p->message.empty()) return "(no message)";
+    return p->ruleId;
+}
+
+static std::string whenRule(const std::string& trigger, const std::string& command) {
+    return R"({"id":"r1","kind":"when","trigger":)" + trigger + R"(,"do":[)" + command + "]}";
+}
+static std::string pumpCommand(const std::string& value, const std::string& forPart = "") {
+    return R"({"part":"plant-pump","value":")" + value + "\"" + forPart + "}";
+}
+
+static Json namedAutomation(const std::string& id, const std::string& name) {
+    return *Json::parse(R"({"id":")" + id + R"(","name":")" + name + R"(","rules":[]})");
+}
+
+// A fresh, empty folder for one store test. Removed by the test when it ends.
+static std::filesystem::path freshStoreFolder() {
+    auto folder = std::filesystem::temp_directory_path() / "mitty-automations-test";
+    std::filesystem::remove_all(folder);
+    return folder;
+}
+
+static std::vector<std::string> storedNames(const AutomationStore& store) {
+    std::vector<std::string> names;
+    const Json document = store.document();
+    for (const auto& a : document.get("automations")->items()) names.push_back(*a.getString("name"));
+    return names;
+}
+
+static HttpRequest authed(const std::string& method, const std::string& path, const std::string& body = "",
+                          const std::map<std::string, std::string>& headers = {}) {
+    HttpRequest r = authedGet(path);
+    r.method = method;
+    r.body = body;
+    if (!body.empty()) r.headers["content-type"] = "application/json";
+    for (const auto& [key, value] : headers) r.headers[key] = value;
     return r;
 }
 
@@ -563,6 +627,285 @@ int main() {
         CHECK(!missing.ok());
         fs::remove_all(root);
         fs::remove_all(fs::temp_directory_path() / "mitty-static-secret");
+    });
+
+    test("checker accepts the format's example", [] {
+        CHECK(problemIn(kExampleRules) == "ok");
+    });
+
+    test("checker rejects shape problems", [] {
+        const std::string pumpOn = pumpCommand("on", R"(,"for":"10s")");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off","colour":"red"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"alert","message":"Hi"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off","while":{"reading":"tank","below":15,"above":20}})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off","while":{"reading":"tank"}})") == "r1");
+        for (const char* d : {"0m", "01m", "1.5m", "10"})
+            CHECK(problemIn(whenRule(std::string(R"({"every":")") + d + "\"}", pumpOn)) == "r1");
+        for (const char* t : {"24:00", "7:00"})
+            CHECK(problemIn(whenRule(std::string(R"({"at":")") + t + "\"}", pumpOn)) == "r1");
+        CHECK(problemIn(whenRule(R"({"at":"07:00"})", pumpOn)) == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"when","trigger":{"every":"30m"},"do":[]})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"sometimes"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"},)"
+                        R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"})") == "r1");
+        CHECK(problemIn(R"({"id":"R1","kind":"keep","part":"plant-pump","value":"off"})") == "R1");
+
+        auto parts = demoRuleParts();
+        auto badId = Json::parse(R"({"id":"Water Fern","name":"Water fern","rules":[]})");
+        auto p = checkAutomation(*badId, parts, nullptr);
+        CHECK(p && p->ruleId.empty() && !p->message.empty());
+        auto extra = Json::parse(R"({"id":"water-fern","name":"Water fern","rules":[],"colour":"red"})");
+        p = checkAutomation(*extra, parts, nullptr);
+        CHECK(p && p->ruleId.empty());
+        auto noName = Json::parse(R"({"id":"water-fern","rules":[]})");
+        p = checkAutomation(*noName, parts, nullptr);
+        CHECK(p && p->ruleId.empty());
+    });
+
+    test("checker rejects what the hub's parts do not allow", [] {
+        CHECK(problemIn(R"({"id":"r1","kind":"alert","message":"Hi","while":{"reading":"plant-pump","below":1}})") == "r1");
+        CHECK(problemIn(whenRule(R"({"every":"30m"})", R"({"part":"tank","value":"off"})")) == "r1");
+        CHECK(problemIn(whenRule(R"({"every":"30m"})", R"({"part":"lamp","value":"off"})")) == "r1");
+        CHECK(problemIn(whenRule(R"({"every":"30m"})", pumpCommand("open"))) == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"alert","message":"Hi","while":{"reading":"tank","below":101}})") == "r1");
+    });
+
+    test("checker rejects rules the hub could not carry out", [] {
+        const std::string every = R"({"every":"30m"})";
+        CHECK(problemIn(whenRule(every, pumpCommand("on"))) == "r1");
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"31s")"))) == "r1");
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"1m")"))) == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"on"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"never","part":"plant-pump","value":"off"})") == "r1");
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"2562047788015216h")"))) == "r1");
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"99999999999999999999s")"))) == "r1");
+
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"30s")"))) == "ok");
+        CHECK(problemIn(whenRule(every, pumpCommand("off"))) == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"})") == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"never","part":"plant-pump","value":"on"})") == "ok");
+    });
+
+    test("checker skips the parts check for unchanged rules", [] {
+        const std::string stale = R"({"id":"r1","kind":"keep","part":"lamp","value":"off"})";
+        const std::string fresh = R"({"id":"r2","kind":"keep","part":"plant-pump","value":"off"})";
+        Json stored = automationWith(stale);
+        CHECK(problemIn(stale + "," + fresh, &stored) == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"lamp","value":"on"},)" + fresh, &stored) == "r1");
+    });
+
+    test("store keeps automations in order and replaces in place", [] {
+        auto folder = freshStoreFolder();
+        AutomationStore store(folder.string());
+        auto parts = demoRuleParts();
+        CHECK(store.put(namedAutomation("a", "First"), parts).outcome == Outcome::Done);
+        CHECK(store.put(namedAutomation("b", "Second"), parts).outcome == Outcome::Done);
+        CHECK(store.put(namedAutomation("a", "Renamed"), parts).outcome == Outcome::Done);
+        CHECK((storedNames(store) == std::vector<std::string>{"Renamed", "Second"}));
+        CHECK(*store.document().getNumber("version") == 1);
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store refuses a taken id when creating", [] {
+        AutomationStore store("");
+        auto parts = demoRuleParts();
+        CHECK(store.create(namedAutomation("a", "First"), parts).outcome == Outcome::Done);
+        CHECK(store.create(namedAutomation("a", "Other"), parts).outcome == Outcome::Taken);
+        CHECK((storedNames(store) == std::vector<std::string>{"First"}));
+    });
+
+    test("store changes nothing on an invalid automation", [] {
+        AutomationStore store("");
+        auto parts = demoRuleParts();
+        store.put(namedAutomation("a", "First"), parts);
+        auto before = store.document().dump();
+        auto result = store.put(automationWith(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"on"})"), parts);
+        CHECK(result.outcome == Outcome::Invalid);
+        CHECK(result.problem.ruleId == "r1");
+        CHECK(store.document().dump() == before);
+    });
+
+    test("store survives a restart", [] {
+        auto folder = freshStoreFolder();
+        {
+            AutomationStore first(folder.string());
+            first.put(automationWith(kExampleRules), demoRuleParts());
+        }
+        AutomationStore second(folder.string());
+        CHECK(second.load().empty());
+        CHECK(second.document().get("automations")->items().size() == 1);
+        CHECK(second.document().get("automations")->items()[0].dump() == automationWith(kExampleRules).dump());
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store sets an unreadable file aside", [] {
+        auto folder = freshStoreFolder();
+        std::filesystem::create_directories(folder);
+        std::ofstream(folder / "automations.json") << "not json";
+        AutomationStore store(folder.string());
+        CHECK(!store.load().empty());
+        CHECK(store.document().get("automations")->items().empty());
+        std::ifstream bad(folder / "automations.json.bad");
+        std::string text((std::istreambuf_iterator<char>(bad)), std::istreambuf_iterator<char>());
+        CHECK(text == "not json");
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store sets aside a file it cannot open", [] {
+        namespace fs = std::filesystem;
+        auto folder = freshStoreFolder();
+        fs::create_directories(folder);
+        std::ofstream(folder / "automations.json") << "{}";
+        fs::permissions(folder / "automations.json", fs::perms::none);
+        AutomationStore store(folder.string());
+        CHECK(!store.load().empty());
+        CHECK(fs::exists(folder / "automations.json.bad"));
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::Done);
+        CHECK(fs::exists(folder / "automations.json.bad"));
+        std::error_code ignored;
+        fs::permissions(folder / "automations.json.bad", fs::perms::owner_all, ignored);
+        fs::permissions(folder / "automations.json", fs::perms::owner_all, ignored);
+        fs::remove_all(folder);
+    });
+
+    test("store says so when it cannot set a file aside", [] {
+        namespace fs = std::filesystem;
+        auto folder = freshStoreFolder();
+        fs::create_directories(folder);
+        std::ofstream(folder / "automations.json") << "not json";
+        fs::permissions(folder, fs::perms::owner_read | fs::perms::owner_exec);
+        AutomationStore store(folder.string());
+        CHECK(store.load().find("Moved") == std::string::npos);
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::NotSaved);
+        fs::permissions(folder, fs::perms::owner_all);
+        std::ifstream original(folder / "automations.json");
+        std::string text((std::istreambuf_iterator<char>(original)), std::istreambuf_iterator<char>());
+        CHECK(text == "not json");
+        fs::remove_all(folder);
+    });
+
+    test("store reports a write that fails when the file is flushed", [] {
+        auto folder = freshStoreFolder();
+        AutomationStore store(folder.string());
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::Done);
+        // Files may grow to 16 bytes, so the write fails only when the stream's buffer is flushed.
+        rlimit saved{};
+        getrlimit(RLIMIT_FSIZE, &saved);
+        rlimit small = saved;
+        small.rlim_cur = 16;
+        auto previous = std::signal(SIGXFSZ, SIG_IGN);
+        setrlimit(RLIMIT_FSIZE, &small);
+        auto outcome = store.put(namedAutomation("b", "Second"), demoRuleParts()).outcome;
+        setrlimit(RLIMIT_FSIZE, &saved);
+        std::signal(SIGXFSZ, previous);
+        CHECK(outcome == Outcome::NotSaved);
+        CHECK((storedNames(store) == std::vector<std::string>{"First"}));
+        CHECK(!std::filesystem::exists(folder / "automations.json.tmp"));
+        AutomationStore reloaded(folder.string());
+        CHECK(reloaded.load().empty());
+        CHECK((storedNames(reloaded) == std::vector<std::string>{"First"}));
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store without a folder keeps automations in memory", [] {
+        AutomationStore store("");
+        CHECK(!store.load().empty());
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::Done);
+        CHECK((storedNames(store) == std::vector<std::string>{"First"}));
+    });
+
+    test("store removes", [] {
+        auto folder = freshStoreFolder();
+        AutomationStore store(folder.string());
+        store.put(namedAutomation("a", "First"), demoRuleParts());
+        CHECK(store.remove("a").outcome == Outcome::Done);
+        CHECK(storedNames(store).empty());
+        CHECK(store.remove("a").outcome == Outcome::Missing);
+        AutomationStore reloaded(folder.string());
+        reloaded.load();
+        CHECK(storedNames(reloaded).empty());
+        std::filesystem::remove_all(folder);
+    });
+
+    test("API stores, lists and deletes automations", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        const std::string example = automationWith(kExampleRules).dump();
+        auto put = api.handle(authed("PUT", "/api/v1/automations/water-fern", example));
+        CHECK(put.status == 200);
+        CHECK(Json::parse(put.body)->dump() == example);
+        auto list = Json::parse(api.handle(authedGet("/api/v1/automations")).body);
+        CHECK(list && list->get("automations")->items().size() == 1);
+        CHECK(api.handle(authed("DELETE", "/api/v1/automations/water-fern")).status == 204);
+        CHECK(api.handle(authed("DELETE", "/api/v1/automations/water-fern")).status == 404);
+    });
+
+    test("API rejects automations with the failing rule", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        auto bad = automationWith(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"},)"
+                                  R"({"id":"r2","kind":"keep","part":"plant-pump","value":"on"})");
+        auto res = api.handle(authed("PUT", "/api/v1/automations/water-fern", bad.dump()));
+        CHECK(res.status == 422);
+        auto body = Json::parse(res.body);
+        CHECK(body && body->getString("ruleId") == "r2" && body->getString("code") == "invalid_automation");
+        CHECK(body && !body->getString("message")->empty());
+        auto list = Json::parse(api.handle(authedGet("/api/v1/automations")).body);
+        CHECK(list->get("automations")->items().empty());
+    });
+
+    test("API checks the automation id and body", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        auto other = api.handle(authed("PUT", "/api/v1/automations/other", automationWith("").dump()));
+        CHECK(other.status == 422);
+        CHECK(Json::parse(other.body)->get("ruleId")->isNull());
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", "[]")).status == 400);
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", "{")).status == 400);
+        auto noType = authed("PUT", "/api/v1/automations/water-fern", automationWith("").dump());
+        noType.headers.erase("content-type");
+        CHECK(api.handle(noType).status == 415);
+        CHECK(api.handle(authed("POST", "/api/v1/automations/water-fern", "{}")).status == 405);
+        CHECK(api.handle(authed("POST", "/api/v1/automations", "{}")).status == 405);
+        auto anonymous = authedGet("/api/v1/automations");
+        anonymous.headers.erase("authorization");
+        CHECK(api.handle(anonymous).status == 401);
+    });
+
+    test("API creates only when asked", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        const std::string body = automationWith("").dump();
+        const std::map<std::string, std::string> createOnly = {{"if-none-match", "*"}};
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", body, createOnly)).status == 200);
+        auto taken = api.handle(authed("PUT", "/api/v1/automations/water-fern", body, createOnly));
+        CHECK(taken.status == 412);
+        CHECK(Json::parse(taken.body)->getString("code") == "automation_exists");
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", body)).status == 200);
+    });
+
+    test("API without a store has no automations endpoints", [] {
+        Rig r;
+        Api api(r.hub, "secret-token-1234");
+        CHECK(api.handle(authedGet("/api/v1/automations")).status == 404);
+    });
+
+    test("API checks automations against the hub's parts", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", automationWith(kExampleRules).dump())).status == 200);
+        auto lamp = automationWith(R"({"id":"r1","kind":"keep","part":"lamp","value":"off"})");
+        auto res = api.handle(authed("PUT", "/api/v1/automations/water-fern", lamp.dump()));
+        CHECK(res.status == 422);
+        CHECK(Json::parse(res.body)->getString("message") == std::string("No part \"lamp\"."));
+        auto pump = automationWith(whenRule(R"({"every":"30m"})", pumpCommand("on", R"(,"for":"1m")")));
+        res = api.handle(authed("PUT", "/api/v1/automations/water-fern", pump.dump()));
+        CHECK(Json::parse(res.body)->getString("message") == std::string("Plant pump can only be on for up to 30 seconds."));
     });
 
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

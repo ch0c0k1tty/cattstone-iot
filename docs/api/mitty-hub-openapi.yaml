@@ -39,8 +39,8 @@ tags:
     description: Assemblies of parts running actions
   - name: Blueprints
     description: Reusable designs
-  - name: Actions
-    description: Triggers, conditions, and steps
+  - name: Automations
+    description: The household's rules, in shared/rule_format.md
   - name: Activity
     description: Activity log, faults, and audit records
   - name: Settings
@@ -681,187 +681,91 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
-  /api/v1/builds/{buildId}/actions:
-    parameters:
-      - {$ref: "#/components/parameters/BuildId"}
+  /api/v1/automations:
     get:
-      tags: [Actions]
-      operationId: listBuildActions
-      summary: List a build's actions
+      tags: [Automations]
+      operationId: listAutomations
+      summary: List the household's automations
+      description: In the order they were first stored.
       responses:
         "200":
-          description: Actions
+          description: The rule document
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/ActionList"}
+              schema: {$ref: "#/components/schemas/RuleDocument"}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
-    post:
-      tags: [Actions]
-      operationId: createAction
-      summary: Create an action
-      description: |
-        The hub validates before saving.
-        Invalid actions are rejected without changing existing actions.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: "#/components/schemas/ActionDefinition"}
-      responses:
-        "201":
-          description: Action created
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Action"}
-        "400": {$ref: "#/components/responses/BadRequest"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "422": {$ref: "#/components/responses/Unprocessable"}
-  /api/v1/actions/validate:
-    post:
-      tags: [Actions]
-      operationId: validateAction
-      summary: Check an action without saving it
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [buildId, action]
-              properties:
-                buildId: {type: string}
-                action: {$ref: "#/components/schemas/ActionDefinition"}
-      responses:
-        "200":
-          description: Validation result (valid or invalid)
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/ValidationResult"}
-        "400": {$ref: "#/components/responses/BadRequest"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-  /api/v1/actions/{actionId}:
+  /api/v1/automations/{automationId}:
     parameters:
-      - {$ref: "#/components/parameters/ActionId"}
-    get:
-      tags: [Actions]
-      operationId: getAction
-      summary: Get an action
-      responses:
-        "200":
-          description: Action
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Action"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
+      - {name: automationId, in: path, required: true, schema: {$ref: "#/components/schemas/RuleId"}}
     put:
-      tags: [Actions]
-      operationId: replaceAction
-      summary: Replace an action definition
-      description: Use If-Match with the action version to avoid overwriting another edit.
-      parameters:
-        - {$ref: "#/components/parameters/IfMatch"}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: "#/components/schemas/ActionDefinition"}
-      responses:
-        "200":
-          description: Action replaced
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Action"}
-        "400": {$ref: "#/components/responses/BadRequest"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "412": {$ref: "#/components/responses/PreconditionFailed"}
-        "422": {$ref: "#/components/responses/Unprocessable"}
-    delete:
-      tags: [Actions]
-      operationId: deleteAction
-      summary: Delete a compound action
-      description: Simple actions cannot be deleted (UI-4.3).
-      responses:
-        "204": {description: Action deleted}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "409": {$ref: "#/components/responses/Conflict"}
-  /api/v1/actions/{actionId}/run:
-    parameters:
-      - {$ref: "#/components/parameters/ActionId"}
-    post:
-      tags: [Actions]
-      operationId: runAction
-      summary: Run an action now
-      description: Treated as a user-command trigger (SWI-4.3). Limits still apply.
-      parameters:
-        - {$ref: "#/components/parameters/IdempotencyKey"}
-      responses:
-        "202":
-          description: Run accepted
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/ActionRun"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "409": {$ref: "#/components/responses/Conflict"}
-        "422": {$ref: "#/components/responses/Unprocessable"}
-  /api/v1/actions/{actionId}/export:
-    parameters:
-      - {$ref: "#/components/parameters/ActionId"}
-    get:
-      tags: [Actions]
-      operationId: exportAction
-      summary: Export an action in the portable format
-      description: The export does not depend on this hub (FR-2.5).
-      responses:
-        "200":
-          description: Portable action file
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/PortableAction"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
-  /api/v1/builds/{buildId}/actions/import:
-    parameters:
-      - {$ref: "#/components/parameters/BuildId"}
-    post:
-      tags: [Actions]
-      operationId: importAction
-      summary: Import an action into a build
+      tags: [Automations]
+      operationId: putAutomation
+      summary: Create or replace an automation
       description: |
-        Validates first. An invalid or unsupported file changes nothing (FR-2.6).
-        Use dryRun to preview without saving.
+        Creates the automation, or replaces the one with this id in place, keeping its position.
+        The body's id must equal the id in the path.
+
+        The hub checks the automation against shared/rule_format.md and its own parts before
+        storing it, and an invalid automation changes nothing. Parts must exist and be the right
+        kind, actors accept "on" and "off", and a reading in % is compared with a number from 0
+        to 100. A command to a value other than the actor's safe state needs a "for" no longer
+        than the actor's maxRunSeconds, and a keep rule may only hold an actor at its safe state.
+        A rule identical to the stored rule with the same id skips the parts checks.
+
+        Stored automations are kept in <data-dir>/automations.json and survive a restart.
+        They are not run yet.
       parameters:
-        - {name: dryRun, in: query, schema: {type: boolean, default: false}}
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: {type: string, enum: ["*"]}
+          description: With "*", only creates. A taken id gets 412.
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/PortableAction"}
+            schema: {$ref: "#/components/schemas/Automation"}
       responses:
         "200":
-          description: Dry run result
+          description: The automation as stored
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/ValidationResult"}
-        "201":
-          description: Action imported
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Action"}
+              schema: {$ref: "#/components/schemas/Automation"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
+        "412":
+          description: If-None-Match is "*" and an automation with this id exists (code automation_exists)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "415":
+          description: The request has no JSON content type
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "422":
+          description: The automation is invalid or the hub could not carry it out
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AutomationProblem"}
+        "500":
+          description: The automations file could not be written (code not_saved). Nothing changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+    delete:
+      tags: [Automations]
+      operationId: deleteAutomation
+      summary: Delete an automation
+      responses:
+        "204": {description: Automation deleted}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "422": {$ref: "#/components/responses/Unprocessable"}
+        "500":
+          description: The automations file could not be written (code not_saved). Nothing changed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
   /api/v1/activity:
     get:
       tags: [Activity]
@@ -1009,7 +913,6 @@ components:
     BudId: {name: budId, in: path, required: true, schema: {type: string}}
     PartId: {name: partId, in: path, required: true, schema: {type: string}}
     BuildId: {name: buildId, in: path, required: true, schema: {type: string}}
-    ActionId: {name: actionId, in: path, required: true, schema: {type: string}}
     CommandId: {name: commandId, in: path, required: true, schema: {type: string}}
     Limit:
       name: limit
@@ -1025,12 +928,6 @@ components:
       required: false
       schema: {type: string, maxLength: 100}
       description: Reuse the same key when retrying the same request.
-    IfMatch:
-      name: If-Match
-      in: header
-      required: true
-      schema: {type: string}
-      description: Current version tag of the resource.
   responses:
     BadRequest:
       description: Malformed request or invalid field type
@@ -1057,11 +954,6 @@ components:
           schema: {$ref: "#/components/schemas/Error"}
     Conflict:
       description: Conflicts with a limit or current state
-      content:
-        application/json:
-          schema: {$ref: "#/components/schemas/Error"}
-    PreconditionFailed:
-      description: Resource changed since the supplied If-Match version
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -1106,15 +998,6 @@ components:
             issues:
               type: array
               items: {$ref: "#/components/schemas/ValidationIssue"}
-    ValidationResult:
-      type: object
-      required: [valid, issues]
-      properties:
-        valid: {type: boolean}
-        issues:
-          type: array
-          items: {$ref: "#/components/schemas/ValidationIssue"}
-        summary: {type: string, nullable: true, description: Plain-language preview}
     SystemInfo:
       type: object
       required: [hubId, apiVersion, clockTrusted]
@@ -1510,44 +1393,144 @@ components:
           minItems: 1
           items: {$ref: "#/components/schemas/Step"}
         enabled: {type: boolean, default: true}
-    Action:
+    RuleDocument:
+      type: object
+      additionalProperties: false
+      required: [version, automations]
+      properties:
+        version: {type: integer, enum: [1], description: Format version. A reader rejects any version it does not support.}
+        automations:
+          type: array
+          description: The household's automations, in the order the dashboard lists them.
+          items: {$ref: "#/components/schemas/Automation"}
+    RuleId:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      description: Lowercase letters, digits and hyphens.
+    Automation:
+      type: object
+      additionalProperties: false
+      required: [id, name, rules]
+      properties:
+        id:
+          allOf: [{$ref: "#/components/schemas/RuleId"}]
+          description: Unique within the household. Does not change when the automation is renamed.
+        name: {type: string, minLength: 1, description: The name shown in the dashboard.}
+        rules:
+          type: array
+          description: The automation's rules, in the order the dashboard shows them. Rule ids are unique within the automation.
+          items: {$ref: "#/components/schemas/Rule"}
+    Rule:
+      oneOf:
+        - {$ref: "#/components/schemas/KeepRule"}
+        - {$ref: "#/components/schemas/NeverRule"}
+        - {$ref: "#/components/schemas/WhenRule"}
+        - {$ref: "#/components/schemas/AlertRule"}
+      discriminator:
+        propertyName: kind
+        mapping:
+          keep: "#/components/schemas/KeepRule"
+          never: "#/components/schemas/NeverRule"
+          when: "#/components/schemas/WhenRule"
+          alert: "#/components/schemas/AlertRule"
+    KeepRule:
+      type: object
+      additionalProperties: false
+      description: Holds an actor at a value, optionally only while a condition holds. The hub accepts only the actor's safe state.
+      required: [id, kind, part, value]
+      properties:
+        id: {$ref: "#/components/schemas/RuleId"}
+        kind: {type: string, enum: [keep]}
+        part: {type: string, description: The part ID of an actor.}
+        value: {type: string, enum: ["on", "off"]}
+        while: {$ref: "#/components/schemas/RuleCondition"}
+    NeverRule:
+      type: object
+      additionalProperties: false
+      description: Stops an actor from taking a value, optionally only while a condition holds.
+      required: [id, kind, part, value]
+      properties:
+        id: {$ref: "#/components/schemas/RuleId"}
+        kind: {type: string, enum: [never]}
+        part: {type: string, description: The part ID of an actor.}
+        value: {type: string, enum: ["on", "off"]}
+        while: {$ref: "#/components/schemas/RuleCondition"}
+    WhenRule:
+      type: object
+      additionalProperties: false
+      description: Gives commands each time a trigger fires.
+      required: [id, kind, trigger, do]
+      properties:
+        id: {$ref: "#/components/schemas/RuleId"}
+        kind: {type: string, enum: [when]}
+        trigger: {$ref: "#/components/schemas/RuleTrigger"}
+        onlyIf:
+          allOf: [{$ref: "#/components/schemas/RuleCondition"}]
+          description: Checked when the trigger fires. The commands are given only if it holds.
+        do:
+          type: array
+          minItems: 1
+          description: Commands, given in order.
+          items: {$ref: "#/components/schemas/RuleCommand"}
+    AlertRule:
+      type: object
+      additionalProperties: false
+      description: Shows a message while a condition holds.
+      required: [id, kind, message, while]
+      properties:
+        id: {$ref: "#/components/schemas/RuleId"}
+        kind: {type: string, enum: [alert]}
+        message: {type: string, minLength: 1}
+        while: {$ref: "#/components/schemas/RuleCondition"}
+    RuleTrigger:
+      type: object
+      additionalProperties: false
+      description: Exactly one of every and at.
+      properties:
+        every:
+          allOf: [{$ref: "#/components/schemas/Duration"}]
+          description: Fires repeatedly at this interval.
+        at:
+          allOf: [{$ref: "#/components/schemas/TimeOfDay"}]
+          description: Fires once a day at this time.
+    RuleCondition:
+      type: object
+      additionalProperties: false
+      description: Compares one reading with a number. Exactly one of below and above.
+      required: [reading]
+      properties:
+        reading: {type: string, description: The part ID of a sensor.}
+        below: {type: number, description: In the reading's unit. 0 to 100 for a reading in %.}
+        above: {type: number, description: In the reading's unit. 0 to 100 for a reading in %.}
+    RuleCommand:
+      type: object
+      additionalProperties: false
+      required: [part, value]
+      properties:
+        part: {type: string, description: The part ID of an actor.}
+        value: {type: string, enum: ["on", "off"]}
+        for:
+          allOf: [{$ref: "#/components/schemas/Duration"}]
+          description: |
+            After this long the part goes back to what it was doing. Required, and no longer than
+            the actor's maxRunSeconds, for a value other than its safe state.
+    Duration:
+      type: string
+      pattern: "^[1-9][0-9]*[smh]$"
+      description: A whole number followed by s, m or h, such as "10s", "30m" or "2h".
+    TimeOfDay:
+      type: string
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: HH:MM on a 24-hour clock in the hub's local time.
+    AutomationProblem:
       allOf:
-        - {$ref: "#/components/schemas/ActionDefinition"}
+        - {$ref: "#/components/schemas/Error"}
         - type: object
-          required: [id, buildId, version, simple]
+          required: [ruleId]
           properties:
-            id: {type: string}
-            buildId: {type: string}
-            version: {type: string, description: Value for If-Match}
-            simple: {type: boolean}
-            summary: {type: string, nullable: true}
-    ActionList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: {$ref: "#/components/schemas/Action"}
-    ActionRun:
-      type: object
-      required: [id, actionId, status, startedAt]
-      properties:
-        id: {type: string}
-        actionId: {type: string}
-        status: {type: string, enum: [running, completed, failed, skipped, cancelled]}
-        reason: {type: string, nullable: true}
-        startedAt: {type: string, format: date-time}
-        finishedAt: {type: string, format: date-time, nullable: true}
-    PortableAction:
-      type: object
-      required: [format, formatVersion, action]
-      properties:
-        format: {type: string, enum: [mitty-action]}
-        formatVersion: {type: string}
-        requiredPartTypes:
-          type: array
-          items: {type: string}
-        action: {$ref: "#/components/schemas/ActionDefinition"}
+            code: {type: string, enum: [invalid_automation]}
+            message: {type: string, description: "The first problem found, as one sentence to show as is, such as \"Plant pump can only be kept off.\""}
+            ruleId: {type: string, nullable: true, description: "The rule the problem is in, or null when it is outside any rule."}
     ActivityType:
       type: string
       enum: [action_run, command, fault, offline, online, safe_state, config_change]
