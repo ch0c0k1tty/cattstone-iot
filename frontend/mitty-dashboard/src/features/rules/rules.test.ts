@@ -6,6 +6,7 @@ import {durationSeconds, formatDuration} from './format.ts';
 import type {Rule} from './format.ts';
 import {changePart} from './phrasebook.ts';
 import {firstHole, openerKey, plain, tokens} from './sentence.ts';
+import {load, newId, newRuleId, SAMPLE} from './use-automations.ts';
 
 const d = (shape: Shape, values: Values): Draft => ({id: 'r1', shape, values});
 const tankLow = {reading: 'tank', op: 'below', number: 15} as const;
@@ -235,5 +236,34 @@ describe('conversion', () => {
       for: '10s',
     });
     expect(toRule(run)).toStrictEqual(saved[0]);
+  });
+});
+
+describe('storage', () => {
+  it('starts from the sample when storage is unusable', () => {
+    for (const bad of [null, '{', '"text"', '{"version":2,"automations":[]}']) {
+      expect(load(bad)).toBe(SAMPLE);
+    }
+  });
+  it('loads a version 1 document', () => {
+    const doc = {version: 1, automations: []};
+    expect(load(JSON.stringify(doc))).toStrictEqual(doc);
+  });
+  it('holds sample rules the editor can write', () => {
+    expect(SAMPLE.automations[0].rules).toStrictEqual(saved.slice(0, 3));
+  });
+});
+
+describe('ids', () => {
+  it('slugs automation names', () => {
+    expect(newId('Water fern', [])).toBe('water-fern');
+    expect(newId('Water fern', ['water-fern', 'water-fern-2'])).toBe(
+      'water-fern-3',
+    );
+    expect(newId('!!!', [])).toBe('automation');
+  });
+  it('numbers rules past the highest taken', () => {
+    expect(newRuleId([])).toBe('r1');
+    expect(newRuleId(['r1', 'r3', 'r4'])).toBe('r5');
   });
 });
