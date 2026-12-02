@@ -26,6 +26,7 @@ public:
 
     Type type() const { return type_; }
     bool isObject() const { return type_ == Type::Object; }
+    bool isArray() const { return type_ == Type::Array; }
     bool isString() const { return type_ == Type::String; }
     bool isNumber() const { return type_ == Type::Number; }
     bool isBool() const { return type_ == Type::Bool; }
@@ -43,6 +44,7 @@ public:
     double asNumber() const { return num_; }
     bool asBool() const { return bool_; }
     const std::vector<Json>& items() const { return arr_; }
+    const std::vector<std::pair<std::string, Json>>& members() const { return obj_; }
 
     std::string dump() const;
 

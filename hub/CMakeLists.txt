@@ -18,6 +18,8 @@ add_library(hubcore
         src/http.cpp
         src/static_site.cpp
         src/sim.cpp
+        src/rule_check.cpp
+        src/automations.cpp
         src/bud_frame.cc
         src/bud_session.cc
         src/att_client.cc

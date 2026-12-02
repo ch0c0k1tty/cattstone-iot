@@ -8,7 +8,8 @@ import type {
   PartsSnapshot,
   ReadingValue,
 } from "@/features/parts/types";
-import { getHubToken, HubAuthError, notifyHubAuthLost } from "./token.ts";
+import { hubRequest } from "./request.ts";
+import { HubAuthError } from "./token.ts";
 
 // <wire-types>
 // Shapes returned by the hub API. Only the fields this adapter reads.
@@ -22,7 +23,6 @@ interface WireSpace { generatedAt: string; hub: { hubId: string; name: string };
 interface WirePoint { at: string; value: number | string | null; source?: string }
 interface WireHistory { points: WirePoint[] }
 interface WireCommand { id: string; status: string; reason: string | null }
-type ParsedBody = { message?: unknown } | null;
 type BuildNames = Map<string, string>;
 // </wire-types>
 
@@ -138,31 +138,8 @@ export function createHubPartsSource(baseUrl = ""): PartsDataSource {
   // The hub's clock decides whether a command has expired, so use its time rather than this device's.
   let clockOffsetMs = 0;
 
-  async function request(path: string, init?: RequestInit): Promise<unknown> {
-    const token = getHubToken();
-    if (!token) {
-      notifyHubAuthLost();
-      throw new HubAuthError();
-    }
-    const headers = new Headers(init?.headers);
-    headers.set("Authorization", `Bearer ${token}`);
-    const response = await fetch(`${baseUrl}${path}`, { ...init, headers });
-    if (response.status === 401) {
-      notifyHubAuthLost();
-      throw new HubAuthError();
-    }
-    const text = await response.text();
-    let body = null as ParsedBody;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      body = null;
-    }
-    if (!response.ok) {
-      const message = body && typeof body.message === "string" ? body.message : `The hub returned an error (${response.status}).`;
-      throw new Error(message);
-    }
-    return body;
+  function request(path: string, init?: RequestInit) {
+    return hubRequest(path, init, baseUrl);
   }
 
   async function historyFor(part: WirePart, fromIso: string, signal?: AbortSignal) {

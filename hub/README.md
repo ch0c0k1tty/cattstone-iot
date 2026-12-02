@@ -73,6 +73,7 @@ The bud must follow [shared/ble_transport.md](../shared/ble_transport.md). Find 
 | `--ble-random-address` | The bud's address is random, not public. |
 | `--static-dir <path>` | Serve the built dashboard from this folder. |
 | `--dev` | Adds `POST /dev/sim` (change soil, tank, online). Only with `--sim`, and only on 127.0.0.1. |
+| `--data-dir <path>` | Keep automations in `<path>/automations.json`. Without it they are kept in memory only. An unreadable file is renamed to `automations.json.bad` and the hub starts with none. |
 | `--port <n>` | Default 8080. |
 | `--bind <ipv4>` | Default 127.0.0.1. Anything else exposes the hub on your network without TLS. |
 | `--watering-interval-seconds <n>` | Default 1800. |
@@ -90,7 +91,8 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 
 `GET /health`, `GET /api/v1/system`, `/space`, `/buds`, `/faults`, `/parts`, `/parts/{id}`,
 `/parts/{id}/readings` (sensor history), `/parts/{id}/state-history` (actor history, not in the OpenAPI file yet),
-`POST /parts/{id}/commands`, `GET /commands/{id}`, `/activity`.
+`POST /parts/{id}/commands`, `GET /commands/{id}`, `/activity`,
+`GET /automations`, `PUT /automations/{id}`, `DELETE /automations/{id}` (the rule format in `shared/rule_format.md`).
 
 ## Layout
 
@@ -98,6 +100,8 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 |---|---|
 | `src/hub.*` | State, safety checks, command tracking, history, watering action |
 | `src/api.*` | Routing, auth, JSON shapes |
+| `src/rule_check.*` | Checks an automation against the rule format and the hub's parts |
+| `src/automations.*` | Stores automations in memory and in `automations.json` |
 | `src/http.*` | Small HTTP server |
 | `src/static_site.*` | Serves the dashboard `dist` folder safely |
 | `src/sim.*` | Simulated bud |
@@ -116,6 +120,7 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 
 - BLE pairing and encryption. The hub connects to the address it's given and shares one key with the bud (see `shared/ble_transport.md`).
 - WebSocket live updates. The dashboard polls every 5 seconds (one `/space` call plus one history call per part).
-- Saving anything to disk. A restart loses history and starts with unknown readings and no timed run.
+- Saving history to disk. A restart loses history and starts with unknown readings and no timed run. Automations are the only thing kept, with `--data-dir`.
 - TLS, accounts, sessions, PIN login, login rate limits. One shared bearer token only, kept in the browser tab's session storage over plain HTTP.
-- Builds, blueprints, actions, import/export, settings, data deletion. The household and watering rule are hard-coded.
+- Builds, blueprints, import/export, settings, data deletion. The household is hard-coded.
+- Running stored automations. The hub stores and checks them, but the watering rule that runs is still built in.
