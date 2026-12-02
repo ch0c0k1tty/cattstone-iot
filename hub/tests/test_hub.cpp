@@ -128,6 +128,16 @@ static std::vector<std::string> storedNames(const AutomationStore& store) {
     return names;
 }
 
+static HttpRequest authed(const std::string& method, const std::string& path, const std::string& body = "",
+                          const std::map<std::string, std::string>& headers = {}) {
+    HttpRequest r = authedGet(path);
+    r.method = method;
+    r.body = body;
+    if (!body.empty()) r.headers["content-type"] = "application/json";
+    for (const auto& [key, value] : headers) r.headers[key] = value;
+    return r;
+}
+
 int main() {
     test("demo tank value is opt-in, labeled, and needs an online bud", [] {
         Rig normal;
@@ -753,6 +763,87 @@ int main() {
         reloaded.load();
         CHECK(storedNames(reloaded).empty());
         std::filesystem::remove_all(folder);
+    });
+
+    test("API stores, lists and deletes automations", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        const std::string example = automationWith(kExampleRules).dump();
+        auto put = api.handle(authed("PUT", "/api/v1/automations/water-fern", example));
+        CHECK(put.status == 200);
+        CHECK(Json::parse(put.body)->dump() == example);
+        auto list = Json::parse(api.handle(authedGet("/api/v1/automations")).body);
+        CHECK(list && list->get("automations")->items().size() == 1);
+        CHECK(api.handle(authed("DELETE", "/api/v1/automations/water-fern")).status == 204);
+        CHECK(api.handle(authed("DELETE", "/api/v1/automations/water-fern")).status == 404);
+    });
+
+    test("API rejects automations with the failing rule", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        auto bad = automationWith(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"},)"
+                                  R"({"id":"r2","kind":"keep","part":"plant-pump","value":"on"})");
+        auto res = api.handle(authed("PUT", "/api/v1/automations/water-fern", bad.dump()));
+        CHECK(res.status == 422);
+        auto body = Json::parse(res.body);
+        CHECK(body && body->getString("ruleId") == "r2" && body->getString("code") == "invalid_automation");
+        CHECK(body && !body->getString("message")->empty());
+        auto list = Json::parse(api.handle(authedGet("/api/v1/automations")).body);
+        CHECK(list->get("automations")->items().empty());
+    });
+
+    test("API checks the automation id and body", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        auto other = api.handle(authed("PUT", "/api/v1/automations/other", automationWith("").dump()));
+        CHECK(other.status == 422);
+        CHECK(Json::parse(other.body)->get("ruleId")->isNull());
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", "[]")).status == 400);
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", "{")).status == 400);
+        auto noType = authed("PUT", "/api/v1/automations/water-fern", automationWith("").dump());
+        noType.headers.erase("content-type");
+        CHECK(api.handle(noType).status == 415);
+        CHECK(api.handle(authed("POST", "/api/v1/automations/water-fern", "{}")).status == 405);
+        CHECK(api.handle(authed("POST", "/api/v1/automations", "{}")).status == 405);
+        auto anonymous = authedGet("/api/v1/automations");
+        anonymous.headers.erase("authorization");
+        CHECK(api.handle(anonymous).status == 401);
+    });
+
+    test("API creates only when asked", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        const std::string body = automationWith("").dump();
+        const std::map<std::string, std::string> createOnly = {{"if-none-match", "*"}};
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", body, createOnly)).status == 200);
+        auto taken = api.handle(authed("PUT", "/api/v1/automations/water-fern", body, createOnly));
+        CHECK(taken.status == 412);
+        CHECK(Json::parse(taken.body)->getString("code") == "automation_exists");
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", body)).status == 200);
+    });
+
+    test("API without a store has no automations endpoints", [] {
+        Rig r;
+        Api api(r.hub, "secret-token-1234");
+        CHECK(api.handle(authedGet("/api/v1/automations")).status == 404);
+    });
+
+    test("API checks automations against the hub's parts", [] {
+        Rig r;
+        AutomationStore store("");
+        Api api(r.hub, "secret-token-1234", nullptr, &store);
+        CHECK(api.handle(authed("PUT", "/api/v1/automations/water-fern", automationWith(kExampleRules).dump())).status == 200);
+        auto lamp = automationWith(R"({"id":"r1","kind":"keep","part":"lamp","value":"off"})");
+        auto res = api.handle(authed("PUT", "/api/v1/automations/water-fern", lamp.dump()));
+        CHECK(res.status == 422);
+        CHECK(Json::parse(res.body)->getString("message") == std::string("No part \"lamp\"."));
+        auto pump = automationWith(whenRule(R"({"every":"30m"})", pumpCommand("on", R"(,"for":"1m")")));
+        res = api.handle(authed("PUT", "/api/v1/automations/water-fern", pump.dump()));
+        CHECK(Json::parse(res.body)->getString("message") == std::string("Plant pump can only be on for up to 30 seconds."));
     });
 
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
