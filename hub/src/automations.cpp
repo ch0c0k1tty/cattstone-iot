@@ -1,5 +1,6 @@
 #include "automations.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -17,10 +18,11 @@ constexpr int kFormatVersion = 1;
 // The position of the automation with this id, or the list's size if none has
 // it.
 std::size_t indexOf(const std::vector<Json>& automations,
-                    const std::optional<std::string>& id) {
-  std::size_t i = 0;
-  while (i < automations.size() && automations[i].getString("id") != id) ++i;
-  return id ? i : automations.size();
+                    const std::string& id) {
+  auto found = std::find_if(
+      automations.begin(), automations.end(),
+      [&](const Json& automation) { return automation.getString("id") == id; });
+  return found - automations.begin();
 }
 
 Json documentOf(const std::vector<Json>& automations) {
@@ -97,7 +99,8 @@ StoreResult AutomationStore::store(const Json& automation,
                                    const std::vector<RulePart>& parts,
                                    bool replaceAllowed) {
   std::lock_guard<std::mutex> lock(mutex_);
-  const std::size_t at = indexOf(automations_, automation.getString("id"));
+  const auto id = automation.getString("id");
+  const std::size_t at = id ? indexOf(automations_, *id) : automations_.size();
   const Json* stored = at < automations_.size() ? &automations_[at] : nullptr;
   if (stored && !replaceAllowed) return {Outcome::Taken, {}};
   if (auto problem = checkAutomation(automation, parts, stored))
