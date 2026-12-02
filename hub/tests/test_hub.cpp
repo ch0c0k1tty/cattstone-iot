@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "api.hpp"
+#include "automations.hpp"
 #include "hub.hpp"
 #include "json.hpp"
 #include "rule_check.hpp"
@@ -107,6 +108,24 @@ static std::string whenRule(const std::string& trigger, const std::string& comma
 }
 static std::string pumpCommand(const std::string& value, const std::string& forPart = "") {
     return R"({"part":"plant-pump","value":")" + value + "\"" + forPart + "}";
+}
+
+static Json namedAutomation(const std::string& id, const std::string& name) {
+    return *Json::parse(R"({"id":")" + id + R"(","name":")" + name + R"(","rules":[]})");
+}
+
+// A fresh, empty folder for one store test. Removed by the test when it ends.
+static std::filesystem::path freshStoreFolder() {
+    auto folder = std::filesystem::temp_directory_path() / "mitty-automations-test";
+    std::filesystem::remove_all(folder);
+    return folder;
+}
+
+static std::vector<std::string> storedNames(const AutomationStore& store) {
+    std::vector<std::string> names;
+    const Json document = store.document();
+    for (const auto& a : document.get("automations")->items()) names.push_back(*a.getString("name"));
+    return names;
 }
 
 int main() {
@@ -657,6 +676,83 @@ int main() {
         Json stored = automationWith(stale);
         CHECK(problemIn(stale + "," + fresh, &stored) == "ok");
         CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"lamp","value":"on"},)" + fresh, &stored) == "r1");
+    });
+
+    test("store keeps automations in order and replaces in place", [] {
+        auto folder = freshStoreFolder();
+        AutomationStore store(folder.string());
+        auto parts = demoRuleParts();
+        CHECK(store.put(namedAutomation("a", "First"), parts).outcome == Outcome::Done);
+        CHECK(store.put(namedAutomation("b", "Second"), parts).outcome == Outcome::Done);
+        CHECK(store.put(namedAutomation("a", "Renamed"), parts).outcome == Outcome::Done);
+        CHECK((storedNames(store) == std::vector<std::string>{"Renamed", "Second"}));
+        CHECK(*store.document().getNumber("version") == 1);
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store refuses a taken id when creating", [] {
+        AutomationStore store("");
+        auto parts = demoRuleParts();
+        CHECK(store.create(namedAutomation("a", "First"), parts).outcome == Outcome::Done);
+        CHECK(store.create(namedAutomation("a", "Other"), parts).outcome == Outcome::Taken);
+        CHECK((storedNames(store) == std::vector<std::string>{"First"}));
+    });
+
+    test("store changes nothing on an invalid automation", [] {
+        AutomationStore store("");
+        auto parts = demoRuleParts();
+        store.put(namedAutomation("a", "First"), parts);
+        auto before = store.document().dump();
+        auto result = store.put(automationWith(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"on"})"), parts);
+        CHECK(result.outcome == Outcome::Invalid);
+        CHECK(result.problem.ruleId == "r1");
+        CHECK(store.document().dump() == before);
+    });
+
+    test("store survives a restart", [] {
+        auto folder = freshStoreFolder();
+        {
+            AutomationStore first(folder.string());
+            first.put(automationWith(kExampleRules), demoRuleParts());
+        }
+        AutomationStore second(folder.string());
+        CHECK(second.load().empty());
+        CHECK(second.document().get("automations")->items().size() == 1);
+        CHECK(second.document().get("automations")->items()[0].dump() == automationWith(kExampleRules).dump());
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store sets an unreadable file aside", [] {
+        auto folder = freshStoreFolder();
+        std::filesystem::create_directories(folder);
+        std::ofstream(folder / "automations.json") << "not json";
+        AutomationStore store(folder.string());
+        CHECK(!store.load().empty());
+        CHECK(store.document().get("automations")->items().empty());
+        std::ifstream bad(folder / "automations.json.bad");
+        std::string text((std::istreambuf_iterator<char>(bad)), std::istreambuf_iterator<char>());
+        CHECK(text == "not json");
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store without a folder keeps automations in memory", [] {
+        AutomationStore store("");
+        CHECK(!store.load().empty());
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::Done);
+        CHECK((storedNames(store) == std::vector<std::string>{"First"}));
+    });
+
+    test("store removes", [] {
+        auto folder = freshStoreFolder();
+        AutomationStore store(folder.string());
+        store.put(namedAutomation("a", "First"), demoRuleParts());
+        CHECK(store.remove("a").outcome == Outcome::Done);
+        CHECK(storedNames(store).empty());
+        CHECK(store.remove("a").outcome == Outcome::Missing);
+        AutomationStore reloaded(folder.string());
+        reloaded.load();
+        CHECK(storedNames(reloaded).empty());
+        std::filesystem::remove_all(folder);
     });
 
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

@@ -1,0 +1,119 @@
+#include "automations.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+namespace mitty {
+namespace fs = std::filesystem;
+
+namespace {
+
+const char* kFileName = "automations.json";
+const char* kTempName = "automations.json.tmp";
+const char* kSetAsideName = "automations.json.bad";
+constexpr int kFormatVersion = 1;
+
+std::vector<Json>::iterator findById(std::vector<Json>& automations, const std::string& id) {
+    for (auto it = automations.begin(); it != automations.end(); ++it)
+        if (it->getString("id") == id) return it;
+    return automations.end();
+}
+
+Json documentOf(const std::vector<Json>& automations) {
+    Json list = Json::array();
+    for (const auto& automation : automations) list.push(automation);
+    return Json::object().set("version", kFormatVersion).set("automations", list);
+}
+
+// The automations in a file's text, or false when it is not a document this hub reads.
+bool parseDocument(const std::string& text, std::vector<Json>& automations) {
+    auto document = Json::parse(text);
+    if (!document || document->getNumber("version") != kFormatVersion) return false;
+    const Json* list = document->get("automations");
+    if (!list || list->type() != Json::Type::Array) return false;
+    automations = list->items();
+    return true;
+}
+
+}  // namespace
+
+AutomationStore::AutomationStore(std::string dataDir) : dataDir_(std::move(dataDir)) {}
+
+std::string AutomationStore::load() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (dataDir_.empty()) return "Automations are kept in memory only. Pass --data-dir to keep them.";
+    const fs::path file = fs::path(dataDir_) / kFileName;
+    std::ifstream in(file);
+    if (!in) return "";
+    std::stringstream text;
+    text << in.rdbuf();
+    in.close();
+    if (parseDocument(text.str(), automations_)) return "";
+
+    automations_.clear();
+    std::error_code error;
+    fs::rename(file, fs::path(dataDir_) / kSetAsideName, error);
+    return "Could not read " + file.string() + ". Moved it to " + kSetAsideName +
+           " and started with no automations.";
+}
+
+Json AutomationStore::document() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return documentOf(automations_);
+}
+
+StoreResult AutomationStore::put(const Json& automation, const std::vector<RulePart>& parts) {
+    return store(automation, parts, true);
+}
+
+StoreResult AutomationStore::create(const Json& automation, const std::vector<RulePart>& parts) {
+    return store(automation, parts, false);
+}
+
+StoreResult AutomationStore::remove(const std::string& id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<Json> next = automations_;
+    auto existing = findById(next, id);
+    if (existing == next.end()) return {Outcome::Missing, {}};
+    next.erase(existing);
+    return commit(std::move(next));
+}
+
+StoreResult AutomationStore::store(const Json& automation, const std::vector<RulePart>& parts,
+                                   bool replaceAllowed) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<Json> next = automations_;
+    auto id = automation.isObject() ? automation.getString("id") : std::nullopt;
+    auto existing = id ? findById(next, *id) : next.end();
+    if (existing != next.end() && !replaceAllowed) return {Outcome::Taken, {}};
+
+    const Json* stored = existing != next.end() ? &*existing : nullptr;
+    if (auto problem = checkAutomation(automation, parts, stored)) return {Outcome::Invalid, *problem};
+
+    if (existing != next.end()) *existing = automation;
+    else next.push_back(automation);
+    return commit(std::move(next));
+}
+
+// Writes `next` to a temporary file and renames it over the old one, so a crash never leaves
+// half a file, then makes it the current list. Called with the mutex held.
+StoreResult AutomationStore::commit(std::vector<Json> next) {
+    if (!dataDir_.empty()) {
+        const fs::path folder(dataDir_);
+        const fs::path file = folder / kFileName;
+        std::error_code error;
+        fs::create_directories(folder, error);
+        {
+            std::ofstream out(folder / kTempName, std::ios::trunc);
+            out << documentOf(next).dump();
+            if (!out) return {Outcome::NotSaved, {"", "Could not write " + file.string() + "."}};
+        }
+        fs::rename(folder / kTempName, file, error);
+        if (error) return {Outcome::NotSaved, {"", "Could not write " + file.string() + "."}};
+    }
+    automations_ = std::move(next);
+    return {Outcome::Done, {}};
+}
+
+}  // namespace mitty
