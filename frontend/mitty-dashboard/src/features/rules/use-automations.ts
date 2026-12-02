@@ -1,11 +1,11 @@
 import {useEffect, useReducer, useState} from 'react';
 
-import {HUB_MODE, HubAuthError} from '@/features/hub/token.ts';
+import {HUB_MODE} from '@/features/hub/token.ts';
 
 import {newDraft, toRule, type Draft, type Shape} from './draft.ts';
 import type {Automation, Rule, RuleDocument} from './format.ts';
 import {hubRules, problemFrom, type Problem} from './hub-rules.ts';
-import {localRules} from './storage.ts';
+import {localRules, upsert} from './storage.ts';
 
 // Drafts are held in memory, so reloading the page drops them. Saved
 // automations go through `storage`, and the page changes only after it
@@ -64,12 +64,13 @@ function loadInto(
   setSaved: (doc: RuleDocument) => void,
   setLoadError: (message: string | undefined) => void,
 ) {
-  return storage.load().then(setSaved, (error: unknown) => {
-    // A lost sign-in brings back the sign-in screen on its own.
-    if (!(error instanceof HubAuthError)) {
-      setLoadError(problemFrom(error)?.message);
-    }
-  });
+  // problemFrom gives nothing for a lost sign-in, which brings back the
+  // sign-in screen on its own.
+  return storage
+    .load()
+    .then(setSaved, (error: unknown) =>
+      setLoadError(problemFrom(error)?.message),
+    );
 }
 
 export function useAutomations() {
@@ -115,15 +116,12 @@ export function useAutomations() {
     });
   }
 
-  const replace = (next: Automation) => (list: Automation[]) =>
-    list.map(a => (a.id === next.id ? next : a));
-
   /** Stores the automation with its rules changed. */
   const putRules = (id: string, change: (rules: Rule[]) => Rule[]) => {
     const automation = automations.find(a => a.id === id);
     if (!automation) return Promise.resolve(false);
     const next = {...automation, rules: change(automation.rules)};
-    return write(id, () => storage.put(next), replace(next));
+    return write(id, () => storage.put(next), upsert(next));
   };
 
   const changeDrafts = (id: string, change: (list: Draft[]) => Draft[]) =>

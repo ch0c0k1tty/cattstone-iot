@@ -43,14 +43,13 @@ export const hubRules: RuleStorage = {
 /** What to show for a failed write. Null for a lost sign-in, which brings back the sign-in screen instead. */
 export function problemFrom(error: unknown): Problem | null {
   if (error instanceof HubAuthError) return null;
-  if (error instanceof HubError && error.status === 412) {
-    return {
-      ruleId: null,
-      message:
-        'Another device just added an automation with this name. Try again.',
-    };
-  }
   if (error instanceof HubError) {
+    if (error.status === 412)
+      return {
+        ruleId: null,
+        message:
+          'Another device just added an automation with this name. Try again.',
+      };
     const ruleId = (error.body as {ruleId?: unknown} | null)?.ruleId;
     return {
       ruleId: typeof ruleId === 'string' ? ruleId : null,

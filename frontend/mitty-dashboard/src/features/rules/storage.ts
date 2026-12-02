@@ -83,7 +83,8 @@ function write(change: (automations: Automation[]) => Automation[]) {
   }
 }
 
-function upsert(automation: Automation) {
+/** Replaces the automation with the same id, or adds it at the end. */
+export function upsert(automation: Automation) {
   return (automations: Automation[]) =>
     automations.some(a => a.id === automation.id)
       ? automations.map(a => (a.id === automation.id ? automation : a))
@@ -98,7 +99,7 @@ export const localRules: RuleStorage = {
   initial: read,
   load: async () => read(),
   put: async automation => write(upsert(automation)),
-  create: async automation => write(upsert(automation)),
+  create: automation => localRules.put(automation),
   remove: async id =>
     write(automations => automations.filter(a => a.id !== id)),
 };
