@@ -76,6 +76,7 @@ export function Sentence({
 export function RuleCard({
   draft,
   unsaved,
+  problem,
   open,
   onOpen,
   onChange,
@@ -84,6 +85,8 @@ export function RuleCard({
 }: {
   draft: Draft;
   unsaved: boolean;
+  /** Why storage refused this rule, shown under it. */
+  problem?: string;
   open: string | null;
   onOpen: (key: string | null) => void;
   onChange: (draft: Draft) => void;
@@ -125,6 +128,9 @@ export function RuleCard({
           </Button>
         )}
       </div>
+      {problem && (
+        <p className="basis-full text-sm text-destructive">{problem}</p>
+      )}
     </Card>
   );
 }

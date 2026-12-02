@@ -1,61 +1,21 @@
 import {useEffect, useState} from 'react';
 
-import {fromRule, newDraft, toRule, type Draft, type Shape} from './draft.ts';
-import type {Rule, RuleDocument} from './format.ts';
-import {tokens} from './sentence.ts';
+import {HUB_MODE, HubAuthError} from '@/features/hub/token.ts';
 
-// Saved automations live in this browser until the hub stores them. Drafts
-// are held in memory, so reloading the page drops them.
-const STORAGE_KEY = 'mitty-automations';
+import {newDraft, toRule, type Draft, type Shape} from './draft.ts';
+import type {Automation, Rule, RuleDocument} from './format.ts';
+import {hubRules, problemFrom, type Problem} from './hub-rules.ts';
+import {localRules} from './storage.ts';
 
-export const SAMPLE: RuleDocument = {
-  version: 1,
-  automations: [
-    {
-      id: 'water-fern',
-      name: 'Water fern',
-      rules: [
-        {
-          id: 'r1',
-          kind: 'when',
-          trigger: {every: '30m'},
-          onlyIf: {reading: 'fern-soil', below: 30},
-          do: [{part: 'plant-pump', value: 'on', for: '10s'}],
-        },
-        {
-          id: 'r2',
-          kind: 'never',
-          part: 'plant-pump',
-          value: 'on',
-          while: {reading: 'tank', below: 15},
-        },
-        {
-          id: 'r3',
-          kind: 'alert',
-          message: 'Refill the plant tank',
-          while: {reading: 'tank', below: 15},
-        },
-      ],
-    },
-  ],
-};
+// Drafts are held in memory, so reloading the page drops them. Saved
+// automations go through `storage`, and the page changes only after it
+// accepts them.
+const storage = HUB_MODE ? hubRules : localRules;
 
-/** The stored document, or the sample when there is none this editor can read. */
-export function load(stored: string | null): RuleDocument {
-  try {
-    const doc = JSON.parse(stored ?? 'null') as RuleDocument | null;
-    if (doc?.version === 1) {
-      // Reading every rule throws on a document the page could not show.
-      for (const automation of doc.automations) {
-        automation.rules.forEach(rule => tokens(fromRule(rule)));
-      }
-      return doc;
-    }
-  } catch {
-    // Falls through to the sample.
-  }
-  return SAMPLE;
-}
+/** The key problemOf uses for a problem adding an automation, which has no id yet. */
+export const NEW_AUTOMATION = '';
+
+export type Status = 'loading' | 'ready' | {error: string};
 
 /** "Water fern" becomes "water-fern", with a number added if it is taken. */
 export function newId(name: string, taken: string[]): string {
@@ -75,33 +35,67 @@ export function newRuleId(taken: string[]): string {
   return `r${Math.max(0, ...numbers) + 1}`;
 }
 
-function read(): RuleDocument {
-  try {
-    return load(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return SAMPLE;
-  }
+/** Loads the stored document into the page, or the reason it could not. */
+function loadInto(
+  setSaved: (doc: RuleDocument) => void,
+  setLoadError: (message: string | undefined) => void,
+) {
+  return storage.load().then(setSaved, (error: unknown) => {
+    // A lost sign-in brings back the sign-in screen on its own.
+    if (!(error instanceof HubAuthError)) {
+      setLoadError(problemFrom(error)?.message);
+    }
+  });
 }
 
 export function useAutomations() {
-  const [saved, setSaved] = useState(read);
+  const [saved, setSaved] = useState(storage.initial);
+  const [loadError, setLoadError] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string, Draft[]>>({});
+  const [problems, setProblems] = useState<Record<string, Problem | null>>({});
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-    } catch {
-      // Without storage, changes last until the page reloads.
-    }
+    if (!saved) void loadInto(setSaved, setLoadError);
   }, [saved]);
 
-  const changeRules = (id: string, change: (rules: Rule[]) => Rule[]) =>
-    setSaved(doc => ({
-      ...doc,
-      automations: doc.automations.map(a =>
-        a.id === id ? {...a, rules: change(a.rules)} : a,
-      ),
-    }));
+  const automations = saved?.automations ?? [];
+  const status: Status = saved
+    ? 'ready'
+    : loadError
+      ? {error: loadError}
+      : 'loading';
+
+  /**
+   * Runs one storage call. On success it applies `change` to the page's copy
+   * and clears the problem under `key`. On failure it keeps everything as it
+   * was, records the problem, and returns false.
+   */
+  async function write(
+    key: string,
+    action: () => Promise<void>,
+    change: (automations: Automation[]) => Automation[],
+  ) {
+    try {
+      await action();
+    } catch (error) {
+      setProblems(all => ({...all, [key]: problemFrom(error)}));
+      return false;
+    }
+    setSaved(doc => doc && {...doc, automations: change(doc.automations)});
+    setProblems(all => ({...all, [key]: null}));
+    return true;
+  }
+
+  const replace = (next: Automation) => (list: Automation[]) =>
+    list.map(a => (a.id === next.id ? next : a));
+
+  /** Stores the automation with its rules changed. */
+  const putRules = (id: string, change: (rules: Rule[]) => Rule[]) => {
+    const automation = automations.find(a => a.id === id);
+    if (!automation) return Promise.resolve(false);
+    const next = {...automation, rules: change(automation.rules)};
+    return write(id, () => storage.put(next), replace(next));
+  };
 
   const changeDrafts = (id: string, change: (list: Draft[]) => Draft[]) =>
     setDrafts(all => ({...all, [id]: change(all[id] ?? [])}));
@@ -113,32 +107,40 @@ export function useAutomations() {
       list.filter(item => item.id !== ruleId);
 
   return {
-    automations: saved.automations,
+    status,
+    automations,
     draftsOf,
+    problemOf: (key: string) => problems[key] ?? null,
 
-    addAutomation(name: string): string {
+    /** Adds an automation and returns its id, or undefined when storage refused it. */
+    async addAutomation(name: string): Promise<string | undefined> {
       const id = newId(
         name,
-        saved.automations.map(a => a.id),
+        automations.map(a => a.id),
       );
-      setSaved(doc => ({
-        ...doc,
-        automations: [...doc.automations, {id, name, rules: []}],
-      }));
-      return id;
+      const automation = {id, name, rules: []};
+      const added = await write(
+        NEW_AUTOMATION,
+        () => storage.create(automation),
+        list => [...list, automation],
+      );
+      // A taken id means another device added one: show it, so the next try
+      // picks a free id.
+      if (!added) void loadInto(setSaved, setLoadError);
+      return added ? id : undefined;
     },
 
-    deleteAutomation(id: string) {
-      setSaved(doc => ({
-        ...doc,
-        automations: doc.automations.filter(a => a.id !== id),
-      }));
-      changeDrafts(id, () => []);
+    async deleteAutomation(id: string) {
+      const removed = await write(
+        id,
+        () => storage.remove(id),
+        list => list.filter(a => a.id !== id),
+      );
+      if (removed) changeDrafts(id, () => []);
     },
 
     addDraft(automationId: string, shape: Shape): Draft {
-      const rules =
-        saved.automations.find(a => a.id === automationId)?.rules ?? [];
+      const rules = automations.find(a => a.id === automationId)?.rules ?? [];
       const taken = [...rules, ...draftsOf(automationId)].map(r => r.id);
       const draft = newDraft(shape, newRuleId(taken));
       changeDrafts(automationId, list => [...list, draft]);
@@ -158,18 +160,20 @@ export function useAutomations() {
       changeDrafts(automationId, without(ruleId));
     },
 
-    deleteRule(automationId: string, ruleId: string) {
-      changeRules(automationId, without(ruleId));
-      changeDrafts(automationId, without(ruleId));
+    async deleteRule(automationId: string, ruleId: string) {
+      if (await putRules(automationId, without(ruleId))) {
+        changeDrafts(automationId, without(ruleId));
+      }
     },
 
     /** Saves every complete draft. Drafts with empty spots stay drafts. */
-    save(automationId: string) {
+    async save(automationId: string) {
       const complete = draftsOf(automationId).flatMap(d => toRule(d) ?? []);
-      changeRules(automationId, rules => [
+      const stored = await putRules(automationId, rules => [
         ...rules.map(r => complete.find(rule => rule.id === r.id) ?? r),
         ...complete.filter(rule => !rules.some(r => r.id === rule.id)),
       ]);
+      if (!stored) return;
       const savedIds = new Set(complete.map(rule => rule.id));
       changeDrafts(automationId, list => list.filter(d => !savedIds.has(d.id)));
     },

@@ -13,7 +13,10 @@ import {
 import type {Automation} from '@/features/rules/format.ts';
 import {RuleCard, Sentence} from '@/features/rules/RuleCard.tsx';
 import {firstHole, openerKey} from '@/features/rules/sentence.ts';
-import {useAutomations} from '@/features/rules/use-automations.ts';
+import {
+  NEW_AUTOMATION,
+  useAutomations,
+} from '@/features/rules/use-automations.ts';
 
 const SHAPES: Shape[] = ['while', 'every', 'at'];
 
@@ -23,6 +26,12 @@ export function Automations() {
 
   const automation =
     store.automations.find(a => a.id === selectedId) ?? store.automations[0];
+  const {status} = store;
+
+  const addAutomation = async (name: string) => {
+    const id = await store.addAutomation(name);
+    if (id) setSelectedId(id);
+  };
 
   return (
     <div className="space-y-6">
@@ -46,12 +55,15 @@ export function Automations() {
               {a.name}
             </Button>
           ))}
-          <NewAutomation
-            onAdd={name => setSelectedId(store.addAutomation(name))}
-          />
+          <NewAutomation onAdd={addAutomation} />
+          <Problem text={store.problemOf(NEW_AUTOMATION)?.message} />
         </nav>
 
-        {automation ? (
+        {status === 'loading' ? (
+          <p className="text-sm text-muted-foreground">Loading automations…</p>
+        ) : status !== 'ready' ? (
+          <Problem text={status.error} />
+        ) : automation ? (
           <AutomationRules
             key={automation.id}
             automation={automation}
@@ -83,6 +95,9 @@ function AutomationRules({
   };
 
   const drafts = store.draftsOf(automation.id);
+  const problem = store.problemOf(automation.id);
+  const problemFor = (ruleId: string) =>
+    problem?.ruleId === ruleId ? problem.message : undefined;
   const draftOf = (id: string) => drafts.find(d => d.id === id);
   // Saved rules show their draft while they have one. New drafts come last.
   const cards = [
@@ -117,12 +132,14 @@ function AutomationRules({
           </Button>
         </div>
       </div>
+      {problem?.ruleId === null && <Problem text={problem.message} />}
 
       {cards.map(draft => (
         <RuleCard
           key={draft.id}
           draft={draft}
           unsaved={draftOf(draft.id) !== undefined}
+          problem={problemFor(draft.id)}
           open={open?.ruleId === draft.id ? open.key : null}
           onOpen={key => setOpen(key ? {ruleId: draft.id, key} : null)}
           onChange={next => {
@@ -152,6 +169,10 @@ function AutomationRules({
       </Card>
     </section>
   );
+}
+
+function Problem({text}: {text: string | undefined}) {
+  return text ? <p className="text-sm text-destructive">{text}</p> : null;
 }
 
 function NewAutomation({onAdd}: {onAdd: (name: string) => void}) {

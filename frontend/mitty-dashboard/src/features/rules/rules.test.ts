@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {fromRule, newDraft, setGap, toRule} from './draft.ts';
 import type {Draft, Shape, Values} from './draft.ts';
@@ -15,7 +15,13 @@ import {
   type HubPart,
 } from './phrasebook.ts';
 import {firstHole, openerKey, tokens, type Token} from './sentence.ts';
-import {load, newId, newRuleId, SAMPLE} from './use-automations.ts';
+import {HubError} from '@/features/hub/request.ts';
+import {HubAuthError, setHubToken} from '@/features/hub/token.ts';
+import {stubBrowser, stubFetch} from '@/test/hub-stubs.ts';
+
+import {hubRules, problemFrom} from './hub-rules.ts';
+import {load, localRules, SAMPLE} from './storage.ts';
+import {newId, newRuleId} from './use-automations.ts';
 
 const plain = (list: Token[]) =>
   list
@@ -371,5 +377,69 @@ describe('parts from the hub', () => {
     const demo = sentences();
     setParts(partsFromHub(HUB_PARTS));
     expect(sentences()).toStrictEqual(demo);
+  });
+});
+
+describe('problemFrom', () => {
+  it("reads the hub's rejection", () => {
+    const message = 'Tank has no value "open".';
+    const body = {code: 'invalid_automation', message, ruleId: 'r2'};
+    expect(problemFrom(new HubError(422, body, message))).toStrictEqual({
+      ruleId: 'r2',
+      message,
+    });
+    const outside = {...body, ruleId: null};
+    expect(problemFrom(new HubError(422, outside, message))).toStrictEqual({
+      ruleId: null,
+      message,
+    });
+    expect(problemFrom(new Error('Failed to fetch'))).toStrictEqual({
+      ruleId: null,
+      message: 'Failed to fetch',
+    });
+    expect(problemFrom(new HubAuthError())).toBeNull();
+  });
+});
+
+describe('hubRules', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('creates with If-None-Match and reports a taken id', async () => {
+    stubBrowser();
+    setHubToken('token-for-tests');
+    const calls = stubFetch(() => ({
+      status: 412,
+      body: {code: 'automation_exists'},
+    }));
+    const automation = {id: 'water-fern', name: 'Water fern', rules: []};
+    const error: unknown = await hubRules
+      .create(automation)
+      .catch((e: unknown) => e);
+    expect(calls[0].url).toBe('/api/v1/automations/water-fern');
+    expect(calls[0].init.method).toBe('PUT');
+    expect(new Headers(calls[0].init.headers).get('If-None-Match')).toBe('*');
+    expect(problemFrom(error)).toStrictEqual({
+      ruleId: null,
+      message:
+        'Another device just added an automation with this name. Try again.',
+    });
+  });
+});
+
+describe('localRules', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps automations across a reload', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    });
+    const automation = {id: 'lights', name: 'Lights', rules: []};
+    await localRules.put(automation);
+    const ids = () => localRules.initial()?.automations.map(a => a.id);
+    expect(ids()).toStrictEqual(['water-fern', 'lights']);
+    await localRules.remove('water-fern');
+    expect(ids()).toStrictEqual(['lights']);
   });
 });
