@@ -1,7 +1,13 @@
 import {describe, expect, it} from 'vitest';
 
+import type {Draft, Shape, Values} from './draft.ts';
 import {durationSeconds, formatDuration} from './format.ts';
 import {changePart} from './phrasebook.ts';
+import {firstHole, openerKey, plain, tokens} from './sentence.ts';
+
+const d = (shape: Shape, values: Values): Draft => ({id: 'r1', shape, values});
+const tankLow = {reading: 'tank', op: 'below', number: 15} as const;
+const soilDry = {reading: 'fern-soil', op: 'below', number: 30} as const;
 
 describe('durations', () => {
   it('reads at most two units', () => {
@@ -30,5 +36,127 @@ describe('changePart', () => {
       part: 'plant-pump',
       value: 'off',
     });
+  });
+});
+
+describe('sentences', () => {
+  it('reads every shape as the spec words it', () => {
+    const read = (shape: Shape, values: Values) =>
+      plain(tokens(d(shape, values)));
+    expect(read('while', {})).toBe(
+      'While this is true, keep something this way.',
+    );
+    expect(read('every', {})).toBe('Every so often, do something.');
+    expect(read('at', {})).toBe('At a certain time, do something.');
+    expect(read('while', {verb: 'keep'})).toBe(
+      'While this is true, keep something.',
+    );
+    expect(read('while', {verb: 'never'})).toBe(
+      'While this is true, never let this happen.',
+    );
+    expect(read('while', {verb: 'alert'})).toBe(
+      'While this is true, keep alert a message on.',
+    );
+    expect(
+      read('while', {
+        condition: tankLow,
+        verb: 'keep',
+        target: {part: 'plant-pump', value: 'off'},
+      }),
+    ).toBe('While Tank level is below 15%, keep Plant pump off.');
+    expect(
+      read('while', {
+        condition: tankLow,
+        verb: 'never',
+        target: {part: 'plant-pump', value: 'on'},
+      }),
+    ).toBe('While Tank level is below 15%, never let Plant pump run.');
+    expect(
+      read('while', {
+        condition: tankLow,
+        verb: 'alert',
+        message: 'Refill the plant tank',
+      }),
+    ).toBe(
+      'While Tank level is below 15%, keep alert “Refill the plant tank” on.',
+    );
+    expect(
+      read('every', {
+        every: '30m',
+        command: {part: 'plant-pump', value: 'on', for: '10s'},
+        onlyIf: soilDry,
+      }),
+    ).toBe(
+      'Every 30 mins, run Plant pump for 10 secs, but only if Fern soil moisture is below 30%.',
+    );
+    expect(
+      read('every', {
+        every: '30m',
+        command: {part: 'plant-pump', value: 'on', for: null},
+        onlyIf: null,
+      }),
+    ).toBe(
+      'Every 30 mins, run Plant pump for this long, but only if this is true.',
+    );
+    expect(
+      read('while', {condition: {reading: 'tank', op: 'above', number: 12.5}}),
+    ).toBe('While Tank level is above 12.5%, keep something this way.');
+    expect(read('while', {condition: {reading: 'tank', op: 'below'}})).toBe(
+      'While Tank level is below a value, keep something this way.',
+    );
+  });
+
+  it('hides for on the usual value', () => {
+    const stop = d('at', {
+      at: '07:00',
+      command: {part: 'plant-pump', value: 'off', for: '10s'},
+    });
+    expect(plain(tokens(stop))).toBe('At 07:00, stop Plant pump.');
+  });
+
+  it('ties each token to its menu', () => {
+    const list = tokens(
+      d('while', {
+        condition: tankLow,
+        verb: 'keep',
+        target: {part: 'plant-pump', value: 'off'},
+      }),
+    );
+    expect(
+      list.map(t => [t.text, t.style, t.open && openerKey(t.open)]),
+    ).toStrictEqual([
+      ['While', 'keyword', undefined],
+      ['Tank level', 'part', 'condition:condition'],
+      ['is below', 'choice', 'condition:op'],
+      ['15%', 'value', 'condition:number'],
+      [',', 'punct', undefined],
+      ['keep', 'keyword', 'verb:verb'],
+      ['Plant pump', 'part', 'target:part'],
+      ['off', 'choice', 'target:value'],
+      ['.', 'punct', undefined],
+    ]);
+  });
+
+  it('finds the first hole in reading order', () => {
+    expect(firstHole(d('while', {}))).toStrictEqual({
+      gap: 'condition',
+      menu: 'condition',
+    });
+    expect(
+      firstHole(d('while', {condition: {reading: 'tank', op: 'below'}})),
+    ).toStrictEqual({gap: 'condition', menu: 'number'});
+    expect(
+      firstHole(
+        d('every', {
+          every: '30m',
+          command: {part: 'plant-pump', value: 'on', for: null},
+        }),
+      ),
+    ).toStrictEqual({gap: 'command', menu: 'duration'});
+    expect(
+      firstHole(
+        d('at', {at: '07:00', command: {part: 'plant-pump', value: 'off'}}),
+      ),
+    ).toBeUndefined();
   });
 });
