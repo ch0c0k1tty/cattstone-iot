@@ -1,5 +1,5 @@
 // USB test for the bud drivers on the Seeed XIAO ESP32C5.
-// Wiring: sensor AOUT -> D0 (VCC -> 3V3), L293D input 1 -> D1.
+// Wiring and pins: see buds/WIRING.md and src/DemoHardware.h.
 //
 // Serial monitor at 115200 baud. Type a command and press Enter:
 //   on <seconds>   run the pump for 1 to 30 seconds
@@ -8,7 +8,6 @@
 
 #include <MittyBud.h>
 
-const soil_sensor_t soil = {D0, {2150, 695}};  // pin, {dry air mV, water mV}
 pump_t pump;
 
 const unsigned long PRINT_INTERVAL_MS = 1000;
@@ -51,7 +50,8 @@ void readCommands() {
 }
 
 void setup() {
-  bool pumpReady = pump_begin(&pump, D1);
+  bool pumpReady = pump_begin(&pump, DEMO_PUMP_PIN);
+  demo_soil_power_on();
   Serial.begin(115200);
   delay(3000);  // time to reconnect the serial monitor after a reset
   Serial.println("Driver test started. Commands: on <seconds>, off");
@@ -68,7 +68,7 @@ void loop() {
 
   if (millis() - lastPrintMs >= PRINT_INTERVAL_MS) {
     lastPrintMs = millis();
-    soil_reading_t reading = soil_sensor_read(&soil);
+    soil_reading_t reading = soil_sensor_read(&DEMO_SOIL_SENSOR);
     Serial.print(reading.millivolts);
     Serial.print(" mV, ");
     if (reading.known) {
