@@ -44,16 +44,18 @@ std::string AutomationStore::load() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (dataDir_.empty()) return "Automations are kept in memory only. Pass --data-dir to keep them.";
     const fs::path file = fs::path(dataDir_) / kFileName;
+    std::error_code error;
+    if (!fs::exists(file, error) && !error) return "";
     std::ifstream in(file);
-    if (!in) return "";
     std::stringstream text;
-    text << in.rdbuf();
-    in.close();
-    if (parseDocument(text.str(), automations_)) return "";
+    if (in) text << in.rdbuf();
+    if (in && parseDocument(text.str(), automations_)) return "";
 
     automations_.clear();
-    std::error_code error;
     fs::rename(file, fs::path(dataDir_) / kSetAsideName, error);
+    if (error)
+        return "Could not read " + file.string() + " or move it aside (" + error.message() +
+               "). Started with no automations, and saving fails until the file is fixed.";
     return "Could not read " + file.string() + ". Moved it to " + kSetAsideName +
            " and started with no automations.";
 }
@@ -104,13 +106,14 @@ StoreResult AutomationStore::commit(std::vector<Json> next) {
         const fs::path file = folder / kFileName;
         std::error_code error;
         fs::create_directories(folder, error);
-        {
-            std::ofstream out(folder / kTempName, std::ios::trunc);
-            out << documentOf(next).dump();
-            if (!out) return {Outcome::NotSaved, {"", "Could not write " + file.string() + "."}};
+        std::ofstream out(folder / kTempName, std::ios::trunc);
+        out << documentOf(next).dump();
+        out.close();  // flushes, so a full disk shows as a failure here
+        if (!out.fail()) fs::rename(folder / kTempName, file, error);
+        if (out.fail() || error) {
+            fs::remove(folder / kTempName, error);
+            return {Outcome::NotSaved, {"", "Could not write " + file.string() + "."}};
         }
-        fs::rename(folder / kTempName, file, error);
-        if (error) return {Outcome::NotSaved, {"", "Could not write " + file.string() + "."}};
     }
     automations_ = std::move(next);
     return {Outcome::Done, {}};

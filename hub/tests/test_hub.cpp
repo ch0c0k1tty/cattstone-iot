@@ -1,10 +1,13 @@
 // Self-contained tests: no test framework needed. Run with ./hub-tests
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <vector>
+
+#include <sys/resource.h>
 
 #include "api.hpp"
 #include "automations.hpp"
@@ -744,6 +747,62 @@ int main() {
         std::ifstream bad(folder / "automations.json.bad");
         std::string text((std::istreambuf_iterator<char>(bad)), std::istreambuf_iterator<char>());
         CHECK(text == "not json");
+        std::filesystem::remove_all(folder);
+    });
+
+    test("store sets aside a file it cannot open", [] {
+        namespace fs = std::filesystem;
+        auto folder = freshStoreFolder();
+        fs::create_directories(folder);
+        std::ofstream(folder / "automations.json") << "{}";
+        fs::permissions(folder / "automations.json", fs::perms::none);
+        AutomationStore store(folder.string());
+        CHECK(!store.load().empty());
+        CHECK(fs::exists(folder / "automations.json.bad"));
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::Done);
+        CHECK(fs::exists(folder / "automations.json.bad"));
+        std::error_code ignored;
+        fs::permissions(folder / "automations.json.bad", fs::perms::owner_all, ignored);
+        fs::permissions(folder / "automations.json", fs::perms::owner_all, ignored);
+        fs::remove_all(folder);
+    });
+
+    test("store says so when it cannot set a file aside", [] {
+        namespace fs = std::filesystem;
+        auto folder = freshStoreFolder();
+        fs::create_directories(folder);
+        std::ofstream(folder / "automations.json") << "not json";
+        fs::permissions(folder, fs::perms::owner_read | fs::perms::owner_exec);
+        AutomationStore store(folder.string());
+        CHECK(store.load().find("Moved") == std::string::npos);
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::NotSaved);
+        fs::permissions(folder, fs::perms::owner_all);
+        std::ifstream original(folder / "automations.json");
+        std::string text((std::istreambuf_iterator<char>(original)), std::istreambuf_iterator<char>());
+        CHECK(text == "not json");
+        fs::remove_all(folder);
+    });
+
+    test("store reports a write that fails when the file is flushed", [] {
+        auto folder = freshStoreFolder();
+        AutomationStore store(folder.string());
+        CHECK(store.put(namedAutomation("a", "First"), demoRuleParts()).outcome == Outcome::Done);
+        // Files may grow to 16 bytes, so the write fails only when the stream's buffer is flushed.
+        rlimit saved{};
+        getrlimit(RLIMIT_FSIZE, &saved);
+        rlimit small = saved;
+        small.rlim_cur = 16;
+        auto previous = std::signal(SIGXFSZ, SIG_IGN);
+        setrlimit(RLIMIT_FSIZE, &small);
+        auto outcome = store.put(namedAutomation("b", "Second"), demoRuleParts()).outcome;
+        setrlimit(RLIMIT_FSIZE, &saved);
+        std::signal(SIGXFSZ, previous);
+        CHECK(outcome == Outcome::NotSaved);
+        CHECK((storedNames(store) == std::vector<std::string>{"First"}));
+        CHECK(!std::filesystem::exists(folder / "automations.json.tmp"));
+        AutomationStore reloaded(folder.string());
+        CHECK(reloaded.load().empty());
+        CHECK((storedNames(reloaded) == std::vector<std::string>{"First"}));
         std::filesystem::remove_all(folder);
     });
 
