@@ -1,13 +1,14 @@
 // Soil moisture sensor test for the Seeed XIAO ESP32C5.
-// Wiring: sensor GND -> GND, VCC -> 3V3, AOUT -> D0.
+// Wiring: sensor GND -> GND, VCC -> D2, AOUT -> D0. See buds/WIRING.md.
 // Serial monitor: 115200 baud.
 
 const int SOIL_PIN = D0;
+const int SOIL_POWER_PIN = D2;  // powers the sensor's VCC
 const int PUMP_PIN = D1;  // L293D input 1, held low so the pump stays off
 
 const int SAMPLE_COUNT = 20;
 
-// Calibration for this sensor, powered from 3V3.
+// Calibration for this sensor, powered from D2.
 const int DRY_AIR_MV = 2150;  // 0%
 const int WATER_MV = 695;     // 100%
 // Readings further than this outside the calibration range are treated as unknown.
@@ -16,6 +17,8 @@ const int WET_MARGIN_MV = 120;
 const int DRY_MARGIN_MV = 300;
 
 void setup() {
+  pinMode(SOIL_POWER_PIN, OUTPUT);
+  digitalWrite(SOIL_POWER_PIN, HIGH);
   digitalWrite(PUMP_PIN, LOW);
   pinMode(PUMP_PIN, OUTPUT);
 
