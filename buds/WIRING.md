@@ -51,6 +51,12 @@ Notch up, pin 1 at the top left. Pins 1 to 8 run down the left side and 9 to 16 
 - **10 kΩ resistor from D1 to the − rail** keeps the pump off while the XIAO boots.
 - **100 µF capacitor across the + and − rails near the L293D**, long leg to +, smooths the pump's start-up current.
 
+## To confirm
+
+These notes were written from a wiring plan and photos of the build, not from tracing the board:
+
+- **Calibration.** Recheck the readings (2150 mV dry, 695 mV in water) with the sensor powered from D2.
+
 ## Notes
 
 - The pump driver limits a run to 30 seconds (`PUMP_MAX_RUN_MS`).
