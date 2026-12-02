@@ -1,7 +1,8 @@
 import {useEffect, useState} from 'react';
 
-import {newDraft, toRule, type Draft, type Shape} from './draft.ts';
+import {fromRule, newDraft, toRule, type Draft, type Shape} from './draft.ts';
 import type {Rule, RuleDocument} from './format.ts';
+import {tokens} from './sentence.ts';
 
 // Saved automations live in this browser until the hub stores them. Drafts
 // are held in memory, so reloading the page drops them.
@@ -42,8 +43,14 @@ export const SAMPLE: RuleDocument = {
 /** The stored document, or the sample when there is none this editor can read. */
 export function load(stored: string | null): RuleDocument {
   try {
-    const doc = JSON.parse(stored ?? 'null');
-    if (doc?.version === 1) return doc as RuleDocument;
+    const doc = JSON.parse(stored ?? 'null') as RuleDocument | null;
+    if (doc?.version === 1) {
+      // Reading every rule throws on a document the page could not show.
+      for (const automation of doc.automations) {
+        automation.rules.forEach(rule => tokens(fromRule(rule)));
+      }
+      return doc;
+    }
   } catch {
     // Falls through to the sample.
   }
