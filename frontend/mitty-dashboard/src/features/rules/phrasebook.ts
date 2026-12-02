@@ -128,6 +128,21 @@ export function holdable(part: ControlPart, value: string) {
   return part.maxRunSeconds === undefined || value === part.usual;
 }
 
+/**
+ * Whether a keep or never rule may name this value. On a hub, keep holds a part
+ * only at its usual value, and never cannot forbid it.
+ */
+export function ruleAllows(
+  verb: string | undefined,
+  part: ControlPart,
+  value: string,
+) {
+  if (verb === 'keep') return holdable(part, value);
+  if (verb === 'never')
+    return part.maxRunSeconds === undefined || value !== part.usual;
+  return true;
+}
+
 /** Whether a run of this length is within the part's limit. */
 export function fitsRun(part: ControlPart, length: Duration) {
   const seconds = durationSeconds(length);
@@ -137,18 +152,18 @@ export function fitsRun(part: ControlPart, length: Duration) {
 
 /**
  * Points at another control, keeping the value when that control has it.
- * Otherwise it starts away from the usual value, except in a keep rule, which
- * can only hold a value the part allows.
+ * Otherwise it starts away from the usual value, among the values the rule's
+ * verb allows.
  */
 export function changePart(
   current: {value: string} | undefined,
   partId: string,
-  keeping = false,
+  verb?: string,
 ): {part: string; value: string} {
   const part = control(partId);
   if (!part) return {part: partId, value: ''};
-  const values = Object.keys(part.values).filter(
-    v => !keeping || holdable(part, v),
+  const values = Object.keys(part.values).filter(v =>
+    ruleAllows(verb, part, v),
   );
   const value =
     current && values.includes(current.value)

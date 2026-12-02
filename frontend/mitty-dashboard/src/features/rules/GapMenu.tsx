@@ -24,6 +24,7 @@ import {
   controls,
   fitsRun,
   holdable,
+  ruleAllows,
   reading,
   readings,
 } from './phrasebook.ts';
@@ -55,9 +56,8 @@ export function GapMenu({
   const chosen = values[controlGap];
   const setChosen = (next: Target) =>
     onChange(setControl(draft, controlGap, next));
-  // A keep rule holds its part with no time limit, which the hub allows only
-  // at the part's usual value.
-  const keeping = gap === 'target' && values.verb === 'keep';
+  // A keep or never rule limits the values its part can take.
+  const verb = gap === 'target' ? values.verb : undefined;
 
   switch (menu) {
     case 'verb':
@@ -117,7 +117,7 @@ export function GapMenu({
         controls().map(part => ({
           label: part.name,
           current: chosen?.part === part.id,
-          pick: () => setChosen(changePart(chosen, part.id, keeping)),
+          pick: () => setChosen(changePart(chosen, part.id, verb)),
         })),
       );
     case 'value': {
@@ -125,7 +125,7 @@ export function GapMenu({
       if (!part) return null;
       return choices(
         Object.entries(part.values)
-          .filter(([value]) => !keeping || holdable(part, value))
+          .filter(([value]) => ruleAllows(verb, part, value))
           .map(([value, words]) => ({
             label: words[wording(gap, values)],
             current: chosen.value === value,

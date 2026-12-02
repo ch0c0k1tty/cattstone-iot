@@ -10,6 +10,7 @@ import {
   DEMO_PARTS,
   fitsRun,
   holdable,
+  ruleAllows,
   partsFromHub,
   setParts,
   type HubPart,
@@ -401,12 +402,25 @@ describe('parts from the hub', () => {
   it('picks a value the part can hold for a keep rule', () => {
     setParts(partsFromHub(HUB_PARTS));
     const off = {part: 'plant-pump', value: 'off'};
-    expect(changePart(undefined, 'plant-pump', true)).toStrictEqual(off);
-    expect(changePart({value: 'on'}, 'plant-pump', true)).toStrictEqual(off);
+    expect(changePart(undefined, 'plant-pump', 'keep')).toStrictEqual(off);
+    expect(changePart({value: 'on'}, 'plant-pump', 'keep')).toStrictEqual(off);
     expect(changePart(undefined, 'plant-pump')).toStrictEqual({
       part: 'plant-pump',
       value: 'on',
     });
+  });
+
+  it('never forbids a part its usual value on a hub', () => {
+    const demoPump = control('plant-pump')!;
+    expect(ruleAllows('never', demoPump, 'off')).toBe(true);
+    setParts(partsFromHub(HUB_PARTS));
+    const pump = control('plant-pump')!;
+    expect(ruleAllows('never', pump, 'off')).toBe(false);
+    expect(ruleAllows('never', pump, 'on')).toBe(true);
+    expect(ruleAllows('keep', pump, 'on')).toBe(false);
+    expect(ruleAllows(undefined, pump, 'on')).toBe(true);
+    const on = {part: 'plant-pump', value: 'on'};
+    expect(changePart({value: 'off'}, 'plant-pump', 'never')).toStrictEqual(on);
   });
 
   it('opens a time for a command the part cannot hold', () => {
