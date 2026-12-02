@@ -149,10 +149,45 @@ std::string parseHistoryQuery(const std::map<std::string, std::string>& q, int64
     return "";
 }
 
+// The parts as the rule checker sees them.
+std::vector<RulePart> rulePartsOf(const Snapshot& s) {
+    std::vector<RulePart> parts;
+    for (const auto& p : s.parts) {
+        RulePart part;
+        part.id = p.id;
+        part.name = p.name;
+        part.sensor = p.kind == PartKind::Sensor;
+        part.unit = p.unit;
+        part.safeState = p.safeState;
+        part.maxRunSeconds = p.maxRunSeconds;
+        parts.push_back(part);
+    }
+    return parts;
+}
+
+HttpResponse invalidAutomation(const Problem& problem) {
+    Json j = Json::object();
+    j.set("code", "invalid_automation").set("message", problem.message);
+    j.set("ruleId", problem.ruleId.empty() ? Json() : Json(problem.ruleId));
+    return jsonResponse(422, j);
+}
+
+// The HTTP answer for every automation store result.
+HttpResponse responseFor(const StoreResult& result, HttpResponse ok) {
+    switch (result.outcome) {
+        case Outcome::Done: return ok;
+        case Outcome::Invalid: return invalidAutomation(result.problem);
+        case Outcome::Taken: return errorResponse(412, "automation_exists", "An automation with this id already exists.");
+        case Outcome::Missing: return errorResponse(404, "not_found", "That automation does not exist.");
+        case Outcome::NotSaved: return errorResponse(500, "not_saved", result.problem.message);
+    }
+    return errorResponse(500, "not_saved", "The automation was not saved.");
+}
+
 }  // namespace
 
-Api::Api(Hub& hub, std::string bearerToken, DevControls* dev)
-    : hub_(hub), token_(std::move(bearerToken)), dev_(dev) {}
+Api::Api(Hub& hub, std::string bearerToken, DevControls* dev, AutomationStore* automations)
+    : hub_(hub), token_(std::move(bearerToken)), dev_(dev), automations_(automations) {}
 
 bool Api::authorized(const HttpRequest& request) const {
     std::string h = request.header("authorization");
@@ -325,6 +360,17 @@ HttpResponse Api::route(const HttpRequest& req) {
             return jsonResponse(200, commandJson(*c));
         }
 
+        if (automations_ && n == 3 && seg[2] == "automations") {
+            if (!get) return errorResponse(405, "method_not_allowed", "Use GET.");
+            return listAutomations();
+        }
+
+        if (automations_ && n == 4 && seg[2] == "automations") {
+            if (req.method == "PUT") return putAutomation(req, seg[3]);
+            if (req.method == "DELETE") return deleteAutomation(seg[3]);
+            return errorResponse(405, "method_not_allowed", "Use PUT or DELETE.");
+        }
+
         if (n == 3 && seg[2] == "activity") {
             if (!get) return errorResponse(405, "method_not_allowed", "Use GET.");
             auto q = parseQuery(req.query);
@@ -363,6 +409,29 @@ HttpResponse Api::route(const HttpRequest& req) {
     }
 
     return errorResponse(404, "not_found", "No such endpoint.");
+}
+
+HttpResponse Api::listAutomations() const {
+    return jsonResponse(200, automations_->document());
+}
+
+HttpResponse Api::putAutomation(const HttpRequest& req, const std::string& id) {
+    if (req.header("content-type").find("application/json") == std::string::npos)
+        return errorResponse(415, "unsupported_media_type", "Send Content-Type: application/json.");
+    auto body = Json::parse(req.body);
+    if (!body || !body->isObject()) return errorResponse(400, "bad_request", "Body must be a JSON object.");
+    if (body->getString("id") != id)
+        return invalidAutomation({"", "The automation's id must match the one in the address."});
+    const auto parts = rulePartsOf(hub_.snapshot());
+    const bool createOnly = req.header("if-none-match") == "*";
+    StoreResult result = createOnly ? automations_->create(*body, parts) : automations_->put(*body, parts);
+    return responseFor(result, jsonResponse(200, *body));
+}
+
+HttpResponse Api::deleteAutomation(const std::string& id) {
+    HttpResponse removed;
+    removed.status = 204;
+    return responseFor(automations_->remove(id), removed);
 }
 
 }  // namespace mitty

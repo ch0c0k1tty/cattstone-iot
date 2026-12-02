@@ -25,6 +25,7 @@ static void usage() {
         "  --sim                          use the simulated bud (the BLE transport is not built yet)\n"
         "  --static-dir <path>            serve the built dashboard (the dashboard's dist folder)\n"
         "  --dev                          enable POST /dev/sim for changing simulated readings\n"
+        "  --data-dir <path>              keep automations in <path>/automations.json\n"
         "  --port <n>                     default 8080\n"
         "  --bind <ipv4>                  default 127.0.0.1 (this computer only)\n"
         "  --watering-interval-seconds <n> default 1800\n"
@@ -40,6 +41,7 @@ int main(int argc, char** argv) {
     int port = 8080;
     std::string bind = "127.0.0.1";
     std::string staticDir;
+    std::string dataDir;
     int64_t intervalSeconds = 1800;
 
     for (int i = 1; i < argc; ++i) {
@@ -54,6 +56,7 @@ int main(int argc, char** argv) {
         else if (a == "--port") port = std::atoi(next("--port"));
         else if (a == "--bind") bind = next("--bind");
         else if (a == "--static-dir") staticDir = next("--static-dir");
+        else if (a == "--data-dir") dataDir = next("--data-dir");
         else if (a == "--watering-interval-seconds") intervalSeconds = std::atoll(next("--watering-interval-seconds"));
         else if (a == "--help" || a == "-h") { usage(); return 0; }
         else { std::cerr << "Unknown option: " << a << "\n"; usage(); return 2; }
@@ -85,7 +88,11 @@ int main(int argc, char** argv) {
     Hub hub(clock, bud, watering);
     hub.loadDemoHousehold();
 
-    Api api(hub, tokenEnv, dev ? static_cast<DevControls*>(&bud) : nullptr);
+    AutomationStore automations(dataDir);
+    const std::string automationsNote = automations.load();
+    if (!automationsNote.empty()) std::cerr << automationsNote << "\n";
+
+    Api api(hub, tokenEnv, dev ? static_cast<DevControls*>(&bud) : nullptr, &automations);
     HttpServer server;
     std::string error;
     auto handler = [&api, &site](const HttpRequest& r) {
