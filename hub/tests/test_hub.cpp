@@ -676,6 +676,7 @@ int main() {
         CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"31s")"))) == "r1");
         CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"1m")"))) == "r1");
         CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"on"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"never","part":"plant-pump","value":"off"})") == "r1");
         CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"2562047788015216h")"))) == "r1");
         CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"99999999999999999999s")"))) == "r1");
 

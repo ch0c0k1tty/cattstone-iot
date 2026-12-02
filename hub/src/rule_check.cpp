@@ -220,9 +220,13 @@ Result checkKeepOrNever(const Json& rule, const std::vector<RulePart>& parts) {
   const std::string value = *rule.getString("value");
   const RulePart* actor = partById(parts, id);
   if (auto p = checkActorValue(actor, id, value, ruleId)) return p;
-  if (*rule.getString("kind") == "keep" && value != actor->safeState)
+  const bool keep = *rule.getString("kind") == "keep";
+  if (keep && value != actor->safeState)
     return fail(ruleId,
                 label(*actor) + " can only be kept " + actor->safeState + ".");
+  if (!keep && value == actor->safeState)
+    return fail(ruleId, label(*actor) + " must always be allowed to go " +
+                            actor->safeState + ".");
   return std::nullopt;
 }
 
