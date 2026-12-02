@@ -102,6 +102,7 @@ void Hub::loadDemoHousehold() {
     tank.id = "tank"; tank.name = "Tank"; tank.budId = "windowsill";
     tank.partTypeId = "tank-level"; tank.kind = PartKind::Sensor;
     tank.property = "level"; tank.unit = "%";
+    if (watering_.demoFixedTank) tank.name = "Tank (demo value, not measured)";
     parts_.push_back(tank);
 
     Part pump;
@@ -112,6 +113,9 @@ void Hub::loadDemoHousehold() {
 
     nextWateringCheckMs_ = clock_.nowMs() + watering_.intervalMs;
     logLocked("config_change", "", "Loaded demo household");
+    if (watering_.demoFixedTank)
+        logLocked("config_change", watering_.tankPartId,
+                  "DEMO: the tank level is fixed and not measured. The hub cannot detect an empty tank.");
 }
 
 Part* Hub::findPart(const std::string& id) {
@@ -306,6 +310,7 @@ bool Hub::onReading(const std::string& partId, double value) {
     std::lock_guard<std::mutex> lock(mu_);
     Part* p = findPart(partId);
     if (!p || p->kind != PartKind::Sensor || !std::isfinite(value)) return false;
+    if (watering_.demoFixedTank && partId == watering_.tankPartId) return true;  // the demo value replaces it
     const int64_t now = clock_.nowMs();
     p->everReported = true;
     p->reportedAtMs = now;
@@ -343,8 +348,23 @@ bool Hub::setBudOnline(const std::string& budId, bool online) {
         logLocked("offline", "", b->name + " went offline");
     } else {
         logLocked("online", "", b->name + " is online");
+        applyDemoTankLocked();
     }
     return true;
+}
+
+// Keeps the made-up tank reading fresh. It stays unknown while the bud is offline.
+void Hub::applyDemoTankLocked() {
+    if (!watering_.demoFixedTank) return;
+    Part* tank = findPart(watering_.tankPartId);
+    if (!tank) return;
+    const Bud* bud = findBud(tank->budId);
+    if (!bud || !bud->online) return;
+    tank->everReported = true;
+    tank->reportedAtMs = clock_.nowMs();
+    tank->value = watering_.demoTankPercent;
+    tank->outOfRange = false;
+    recordSensorLocked(*tank, true);
 }
 
 void Hub::failPendingForBudLocked(const std::string& budId, const std::string& reason) {
@@ -451,6 +471,7 @@ void Hub::tick() {
     const int64_t now = clock_.nowMs();
 
     expireCommandsLocked();
+    applyDemoTankLocked();
 
     // End timed runs.
     for (auto& part : parts_) {
@@ -519,6 +540,10 @@ Snapshot Hub::snapshot() const {
         if (!b.online)
             s.faults.push_back({"bud-offline-" + b.id, "warning", b.name + " is offline.", "", b.lastSeenMs});
     }
+    if (watering_.demoFixedTank)
+        s.faults.push_back({"tank-demo", "warning",
+                            "Demo mode: the tank level is not measured. Watch the water level yourself.",
+                            watering_.tankPartId, s.nowMs});
     if (const Part* tank = findPart(watering_.tankPartId)) {
         Reading r = readingOf(*tank, findBud(tank->budId), s.nowMs);
         if (!r.known)

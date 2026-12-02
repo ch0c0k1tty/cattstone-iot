@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 
+import { Automations } from "@/pages/Automations.tsx";
 import { Parts } from "@/pages/Parts.tsx";
 import { Dashboard } from "@/pages/Dashboard.tsx";
 import { SignIn } from "@/features/hub/SignIn.tsx";
@@ -125,36 +126,12 @@ export default function App() {
               <>
                 {page === "dashboard" && <Dashboard />}
 
-                {page === "automations" && (
-                    <Placeholder
-                        title="Automations"
-                        description="Create and manage automated actions for your builds."
-                    />
-                )}
+                {page === "automations" && <Automations />}
 
                 {page === "parts" && <Parts />}
               </>
           )}
         </main>
-      </div>
-  );
-}
-
-function Placeholder({
-                       title,
-                       description,
-                     }: {
-  title: string;
-  description: string;
-}) {
-  return (
-      <div className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="text-muted-foreground">{description}</p>
-
-        <div className="mt-6 flex min-h-64 items-center justify-center rounded-xl border border-dashed">
-          <p className="text-sm text-muted-foreground">Coming soon</p>
-        </div>
       </div>
   );
 }

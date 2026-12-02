@@ -61,9 +61,11 @@ MITTY_TOKEN="$MITTY_TOKEN" hub/scripts/sim-demo.sh http://127.0.0.1:8080
 | `--sim` | Required for now. Uses the simulated bud. |
 | `--static-dir <path>` | Serve the built dashboard from this folder. |
 | `--dev` | Adds `POST /dev/sim` (change soil, tank, online). Only allowed on 127.0.0.1. |
+| `--data-dir <path>` | Keep automations in `<path>/automations.json`. Without it they are kept in memory only. An unreadable file is renamed to `automations.json.bad` and the hub starts with none. |
 | `--port <n>` | Default 8080. |
 | `--bind <ipv4>` | Default 127.0.0.1. Anything else exposes the hub on your network without TLS. |
 | `--watering-interval-seconds <n>` | Default 1800. |
+| `--demo-fixed-tank` | **Demo only**, for hardware with no tank sensor. While the bud is online, the hub reports a fixed 50% tank level and ignores tank readings. It cannot detect an empty tank, so the pump (including automatic watering) can run dry. Watch the water level. |
 
 Try the simulation (the token goes in a header, never in the URL):
 
@@ -77,7 +79,8 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 
 `GET /health`, `GET /api/v1/system`, `/space`, `/buds`, `/faults`, `/parts`, `/parts/{id}`,
 `/parts/{id}/readings` (sensor history), `/parts/{id}/state-history` (actor history, not in the OpenAPI file yet),
-`POST /parts/{id}/commands`, `GET /commands/{id}`, `/activity`.
+`POST /parts/{id}/commands`, `GET /commands/{id}`, `/activity`,
+`GET /automations`, `PUT /automations/{id}`, `DELETE /automations/{id}` (the rule format in `shared/rule_format.md`).
 
 ## Layout
 
@@ -85,17 +88,20 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 |---|---|
 | `src/hub.*` | State, safety checks, command tracking, history, watering action |
 | `src/api.*` | Routing, auth, JSON shapes |
+| `src/rule_check.*` | Checks an automation against the rule format and the hub's parts |
+| `src/automations.*` | Stores automations in memory and in `automations.json` |
 | `src/http.*` | Small HTTP server |
 | `src/static_site.*` | Serves the dashboard `dist` folder safely |
 | `src/sim.*` | Simulated bud (replace with BLE transport later) |
 | `scripts/sim-demo.sh` | Drives the simulated bud through its failure cases |
 | `src/json.*` | Small JSON reader/writer |
-| `tests/test_hub.cpp` | 157 checks, no framework needed |
+| `tests/test_hub.cpp` | The tests, no framework needed |
 
 ## Not done yet
 
 - BLE transport and bud pairing.
 - WebSocket live updates. The dashboard polls every 5 seconds (one `/space` call plus one history call per part).
-- Saving anything to disk. A restart loses history and starts with unknown readings and no timed run.
+- Saving history to disk. A restart loses history and starts with unknown readings and no timed run. Automations are the only thing kept, with `--data-dir`.
 - TLS, accounts, sessions, PIN login, login rate limits. One shared bearer token only, kept in the browser tab's session storage over plain HTTP.
-- Builds, blueprints, actions, import/export, settings, data deletion. The household and watering rule are hard-coded.
+- Builds, blueprints, import/export, settings, data deletion. The household is hard-coded.
+- Running stored automations. The hub stores and checks them, but the watering rule that runs is still built in.

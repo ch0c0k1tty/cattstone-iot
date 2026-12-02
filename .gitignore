@@ -1,0 +1,7 @@
+# CMake build folders: hub/build from BUILDING.md, cmake-build-* from CLion
+hub/build/
+cmake-build-*/
+
+# Editor and OS files
+.idea
+.DS_Store
