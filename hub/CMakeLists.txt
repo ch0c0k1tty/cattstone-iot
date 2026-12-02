@@ -17,7 +17,8 @@ add_library(hubcore
         src/api.cpp
         src/http.cpp
         src/static_site.cpp
-        src/sim.cpp)
+        src/sim.cpp
+        src/rule_check.cpp)
 target_include_directories(hubcore PUBLIC src)
 target_link_libraries(hubcore PUBLIC Threads::Threads)
 

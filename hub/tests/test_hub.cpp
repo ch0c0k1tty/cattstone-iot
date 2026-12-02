@@ -9,6 +9,7 @@
 #include "api.hpp"
 #include "hub.hpp"
 #include "json.hpp"
+#include "rule_check.hpp"
 #include "sim.hpp"
 #include "static_site.hpp"
 
@@ -75,6 +76,37 @@ static HttpRequest authedGet(const std::string& path, const std::string& query =
     HttpRequest r; r.method = "GET"; r.path = path; r.query = query;
     r.headers["authorization"] = "Bearer secret-token-1234";
     return r;
+}
+
+static std::vector<RulePart> demoRuleParts() {
+    return {{"fern-soil", true, "%", "", 0, "Fern soil"}, {"tank", true, "%", "", 0, "Tank"},
+            {"plant-pump", false, "", "off", 30, "Plant pump"}};
+}
+
+// An automation "water-fern" holding the given rules (comma-separated JSON objects).
+static Json automationWith(const std::string& rules) {
+    return *Json::parse(R"({"id":"water-fern","name":"Water fern","rules":[)" + rules + "]}");
+}
+
+static const char* kExampleRules =
+    R"({"id":"r1","kind":"when","trigger":{"every":"30m"},"onlyIf":{"reading":"fern-soil","below":30},)"
+    R"("do":[{"part":"plant-pump","value":"on","for":"10s"}]},)"
+    R"({"id":"r2","kind":"never","part":"plant-pump","value":"on","while":{"reading":"tank","below":15}},)"
+    R"({"id":"r3","kind":"alert","message":"Refill the plant tank","while":{"reading":"tank","below":15}})";
+
+// The rule id of the first problem in an automation holding one rule, or "ok" when there is none.
+static std::string problemIn(const std::string& rules, const Json* stored = nullptr) {
+    auto p = checkAutomation(automationWith(rules), demoRuleParts(), stored);
+    if (!p) return "ok";
+    if (p->message.empty()) return "(no message)";
+    return p->ruleId;
+}
+
+static std::string whenRule(const std::string& trigger, const std::string& command) {
+    return R"({"id":"r1","kind":"when","trigger":)" + trigger + R"(,"do":[)" + command + "]}";
+}
+static std::string pumpCommand(const std::string& value, const std::string& forPart = "") {
+    return R"({"part":"plant-pump","value":")" + value + "\"" + forPart + "}";
 }
 
 int main() {
@@ -563,6 +595,68 @@ int main() {
         CHECK(!missing.ok());
         fs::remove_all(root);
         fs::remove_all(fs::temp_directory_path() / "mitty-static-secret");
+    });
+
+    test("checker accepts the format's example", [] {
+        CHECK(problemIn(kExampleRules) == "ok");
+    });
+
+    test("checker rejects shape problems", [] {
+        const std::string pumpOn = pumpCommand("on", R"(,"for":"10s")");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off","colour":"red"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"alert","message":"Hi"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off","while":{"reading":"tank","below":15,"above":20}})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off","while":{"reading":"tank"}})") == "r1");
+        for (const char* d : {"0m", "01m", "1.5m", "10"})
+            CHECK(problemIn(whenRule(std::string(R"({"every":")") + d + "\"}", pumpOn)) == "r1");
+        for (const char* t : {"24:00", "7:00"})
+            CHECK(problemIn(whenRule(std::string(R"({"at":")") + t + "\"}", pumpOn)) == "r1");
+        CHECK(problemIn(whenRule(R"({"at":"07:00"})", pumpOn)) == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"when","trigger":{"every":"30m"},"do":[]})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"sometimes"})") == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"},)"
+                        R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"})") == "r1");
+        CHECK(problemIn(R"({"id":"R1","kind":"keep","part":"plant-pump","value":"off"})") == "R1");
+
+        auto parts = demoRuleParts();
+        auto badId = Json::parse(R"({"id":"Water Fern","name":"Water fern","rules":[]})");
+        auto p = checkAutomation(*badId, parts, nullptr);
+        CHECK(p && p->ruleId.empty() && !p->message.empty());
+        auto extra = Json::parse(R"({"id":"water-fern","name":"Water fern","rules":[],"colour":"red"})");
+        p = checkAutomation(*extra, parts, nullptr);
+        CHECK(p && p->ruleId.empty());
+        auto noName = Json::parse(R"({"id":"water-fern","rules":[]})");
+        p = checkAutomation(*noName, parts, nullptr);
+        CHECK(p && p->ruleId.empty());
+    });
+
+    test("checker rejects what the hub's parts do not allow", [] {
+        CHECK(problemIn(R"({"id":"r1","kind":"alert","message":"Hi","while":{"reading":"plant-pump","below":1}})") == "r1");
+        CHECK(problemIn(whenRule(R"({"every":"30m"})", R"({"part":"tank","value":"off"})")) == "r1");
+        CHECK(problemIn(whenRule(R"({"every":"30m"})", R"({"part":"lamp","value":"off"})")) == "r1");
+        CHECK(problemIn(whenRule(R"({"every":"30m"})", pumpCommand("open"))) == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"alert","message":"Hi","while":{"reading":"tank","below":101}})") == "r1");
+    });
+
+    test("checker rejects rules the hub could not carry out", [] {
+        const std::string every = R"({"every":"30m"})";
+        CHECK(problemIn(whenRule(every, pumpCommand("on"))) == "r1");
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"31s")"))) == "r1");
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"1m")"))) == "r1");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"on"})") == "r1");
+
+        CHECK(problemIn(whenRule(every, pumpCommand("on", R"(,"for":"30s")"))) == "ok");
+        CHECK(problemIn(whenRule(every, pumpCommand("off"))) == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"plant-pump","value":"off"})") == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"never","part":"plant-pump","value":"on"})") == "ok");
+    });
+
+    test("checker skips the parts check for unchanged rules", [] {
+        const std::string stale = R"({"id":"r1","kind":"keep","part":"lamp","value":"off"})";
+        const std::string fresh = R"({"id":"r2","kind":"keep","part":"plant-pump","value":"off"})";
+        Json stored = automationWith(stale);
+        CHECK(problemIn(stale + "," + fresh, &stored) == "ok");
+        CHECK(problemIn(R"({"id":"r1","kind":"keep","part":"lamp","value":"on"},)" + fresh, &stored) == "r1");
     });
 
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

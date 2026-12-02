@@ -43,6 +43,7 @@ public:
     double asNumber() const { return num_; }
     bool asBool() const { return bool_; }
     const std::vector<Json>& items() const { return arr_; }
+    const std::vector<std::pair<std::string, Json>>& members() const { return obj_; }
 
     std::string dump() const;
 
