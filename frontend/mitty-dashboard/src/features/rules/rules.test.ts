@@ -1,10 +1,19 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vitest';
 
 import {fromRule, newDraft, setGap, toRule} from './draft.ts';
 import type {Draft, Shape, Values} from './draft.ts';
 import {durationSeconds, formatDuration} from './format.ts';
 import type {Rule} from './format.ts';
-import {changePart} from './phrasebook.ts';
+import {
+  changePart,
+  control,
+  DEMO_PARTS,
+  fitsRun,
+  holdable,
+  partsFromHub,
+  setParts,
+  type HubPart,
+} from './phrasebook.ts';
 import {firstHole, openerKey, tokens, type Token} from './sentence.ts';
 import {load, newId, newRuleId, SAMPLE} from './use-automations.ts';
 
@@ -283,5 +292,84 @@ describe('ids', () => {
   it('numbers rules past the highest taken', () => {
     expect(newRuleId([])).toBe('r1');
     expect(newRuleId(['r1', 'r3', 'r4'])).toBe('r5');
+  });
+});
+
+const sensor = (id: string, name: string, property: string, unit = '%') =>
+  ({
+    id,
+    name,
+    kind: 'sensor',
+    partTypeId: 'sensor',
+    readings: [{property, unit}],
+    actorState: null,
+  }) satisfies HubPart;
+const actor = (id: string, name: string, partTypeId: string) =>
+  ({
+    id,
+    name,
+    kind: 'actor',
+    partTypeId,
+    readings: [],
+    actorState: {safeState: 'off', maxRunSeconds: 30},
+  }) satisfies HubPart;
+const HUB_PARTS: HubPart[] = [
+  sensor('fern-soil', 'Fern soil', 'moisture'),
+  sensor('tank', 'Tank', 'level'),
+  actor('plant-pump', 'Plant pump', 'pump'),
+];
+
+describe('parts from the hub', () => {
+  afterEach(() => setParts(DEMO_PARTS));
+
+  it("turns the hub's parts into readings and controls", () => {
+    const parts = partsFromHub([
+      ...HUB_PARTS,
+      sensor('air', 'Air', 'temperature', '°C'),
+      actor('lamp', 'Lamp', 'lamp'),
+    ]);
+    expect(parts.readings).toStrictEqual([
+      {
+        id: 'fern-soil',
+        name: 'Fern soil',
+        noun: 'moisture',
+        unit: '%',
+        min: 0,
+        max: 100,
+      },
+      {id: 'tank', name: 'Tank', noun: 'level', unit: '%', min: 0, max: 100},
+      {id: 'air', name: 'Air', noun: 'temperature', unit: '°C'},
+    ]);
+    expect(parts.controls).toStrictEqual([
+      {
+        id: 'plant-pump',
+        name: 'Plant pump',
+        usual: 'off',
+        maxRunSeconds: 30,
+        values: {
+          on: {state: 'running', verb: 'run'},
+          off: {state: 'off', verb: 'stop'},
+        },
+      },
+    ]);
+  });
+
+  it('limits runs on a hub', () => {
+    const [pump] = partsFromHub(HUB_PARTS).controls;
+    expect(holdable(pump, 'off')).toBe(true);
+    expect(holdable(pump, 'on')).toBe(false);
+    expect(fitsRun(pump, '30s')).toBe(true);
+    expect(fitsRun(pump, '1m')).toBe(false);
+    const demoPump = control('plant-pump')!;
+    expect(holdable(demoPump, 'on')).toBe(true);
+    expect(fitsRun(demoPump, '5m')).toBe(true);
+  });
+
+  it("reads a hub part's sentence as in the demo", () => {
+    const sentences = () =>
+      SAMPLE.automations[0].rules.map(rule => plain(tokens(fromRule(rule))));
+    const demo = sentences();
+    setParts(partsFromHub(HUB_PARTS));
+    expect(sentences()).toStrictEqual(demo);
   });
 });

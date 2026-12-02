@@ -15,9 +15,11 @@ import {durationSeconds, formatDuration, type Duration} from './format.ts';
 import {
   changePart,
   control,
-  CONTROLS,
+  controls,
+  fitsRun,
+  holdable,
   reading,
-  READINGS,
+  readings,
 } from './phrasebook.ts';
 import {VERB_CHOICES, wording, type Opener} from './sentence.ts';
 
@@ -58,7 +60,7 @@ export function GapMenu({
       );
     case 'condition':
       return choices(
-        READINGS.flatMap(part =>
+        readings().flatMap(part =>
           OPS.map(op => ({
             label: `${part.name} ${part.noun} is ${op} …`,
             current: condition?.reading === part.id && condition.op === op,
@@ -88,8 +90,11 @@ export function GapMenu({
           check={text => {
             const number = Number(text);
             if (text === '' || Number.isNaN(number)) return 'Enter a number.';
-            if (number < part.min || number > part.max) {
-              return `Enter a number from ${part.min} to ${part.max}.`;
+            const {min, max} = part;
+            if (min !== undefined && max !== undefined) {
+              if (number < min || number > max) {
+                return `Enter a number from ${min} to ${max}.`;
+              }
             }
             return undefined;
           }}
@@ -99,7 +104,7 @@ export function GapMenu({
     }
     case 'part':
       return choices(
-        CONTROLS.map(part => ({
+        controls().map(part => ({
           label: part.name,
           current: chosen?.part === part.id,
           pick: () => setChosen(changePart(chosen, part.id)),
@@ -108,17 +113,22 @@ export function GapMenu({
     case 'value': {
       const part = chosen && control(chosen.part);
       if (!part) return null;
+      // A keep rule holds its part with no time limit, which the hub allows
+      // only at the part's usual value.
+      const keeping = gap === 'target' && values.verb === 'keep';
       return choices(
-        Object.entries(part.values).map(([value, words]) => ({
-          label: words[wording(gap, values)],
-          current: chosen.value === value,
-          pick: () => setChosen({part: part.id, value}),
-        })),
+        Object.entries(part.values)
+          .filter(([value]) => !keeping || holdable(part, value))
+          .map(([value, words]) => ({
+            label: words[wording(gap, values)],
+            current: chosen.value === value,
+            pick: () => setChosen({part: part.id, value}),
+          })),
       );
     }
     case 'command':
       return choices(
-        CONTROLS.flatMap(part =>
+        controls().flatMap(part =>
           Object.entries(part.values).flatMap(([value, words]) => {
             const label = `${words.verb} ${part.name}`;
             const command = {part: part.id, value};
@@ -127,7 +137,8 @@ export function GapMenu({
               label: `${label} for …`,
               pick: () => set('command', {...command, for: null}),
             };
-            return value === part.usual ? [untimed] : [untimed, timed];
+            if (value === part.usual) return [untimed];
+            return holdable(part, value) ? [untimed, timed] : [timed];
           }),
         ),
       );
@@ -142,10 +153,13 @@ export function GapMenu({
         );
       }
       const {command} = values;
+      const part = command && control(command.part);
       return (
-        command && (
+        command &&
+        part && (
           <DurationEntry
-            presets={FOR_PRESETS}
+            presets={FOR_PRESETS.filter(preset => fitsRun(part, preset))}
+            maxSeconds={part.maxRunSeconds}
             current={command.for ?? undefined}
             onPick={length => set('command', {...command, for: length})}
           />
@@ -242,10 +256,13 @@ function Entry({
 
 function DurationEntry({
   presets,
+  maxSeconds,
   current,
   onPick,
 }: {
   presets: Duration[];
+  /** The longest duration allowed. Without it any length goes. */
+  maxSeconds?: number;
   current: Duration | undefined;
   onPick: (length: Duration) => void;
 }) {
@@ -279,11 +296,14 @@ function DurationEntry({
             <option value="h">hrs</option>
           </select>
         }
-        check={text =>
-          durationSeconds(`${text}${unit}`) === undefined
-            ? 'Enter a whole number above 0.'
-            : undefined
-        }
+        check={text => {
+          const seconds = durationSeconds(`${text}${unit}`);
+          if (seconds === undefined) return 'Enter a whole number above 0.';
+          if (maxSeconds !== undefined && seconds > maxSeconds) {
+            return `Enter a duration up to ${formatDuration(`${maxSeconds}s`)}.`;
+          }
+          return undefined;
+        }}
         onDone={text => onPick(`${text}${unit}`)}
       />
     </div>
