@@ -5,7 +5,7 @@ import {HUB_MODE} from '@/features/hub/token.ts';
 import {newDraft, toRule, type Draft, type Shape} from './draft.ts';
 import type {Automation, Rule, RuleDocument} from './format.ts';
 import {hubRules, problemFrom, type Problem} from './hub-rules.ts';
-import {localRules, upsert} from './storage.ts';
+import {localRules} from './storage.ts';
 
 // Drafts are held in memory, so reloading the page drops them. Saved
 // automations go through `storage`, and the page changes only after it
@@ -116,12 +116,15 @@ export function useAutomations() {
     });
   }
 
+  const replace = (next: Automation) => (list: Automation[]) =>
+    list.map(a => (a.id === next.id ? next : a));
+
   /** Stores the automation with its rules changed. */
   const putRules = (id: string, change: (rules: Rule[]) => Rule[]) => {
     const automation = automations.find(a => a.id === id);
     if (!automation) return Promise.resolve(false);
     const next = {...automation, rules: change(automation.rules)};
-    return write(id, () => storage.put(next), upsert(next));
+    return write(id, () => storage.put(next), replace(next));
   };
 
   const changeDrafts = (id: string, change: (list: Draft[]) => Draft[]) =>

@@ -137,9 +137,9 @@ export function ruleAllows(
   part: ControlPart,
   value: string,
 ) {
-  if (part.maxRunSeconds === undefined) return true;
-  if (verb === 'keep') return value === part.usual;
-  if (verb === 'never') return value !== part.usual;
+  if (verb === 'keep') return holdable(part, value);
+  if (verb === 'never')
+    return part.maxRunSeconds === undefined || value !== part.usual;
   return true;
 }
 
