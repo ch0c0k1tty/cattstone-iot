@@ -1,5 +1,5 @@
 import type {Command, Condition, Duration, Rule, TimeOfDay} from './format.ts';
-import {control} from './phrasebook.ts';
+import {control, holdable} from './phrasebook.ts';
 import {firstHole} from './sentence.ts';
 
 /** The sentence a rule starts with: While, Every or At. */
@@ -53,6 +53,23 @@ export const setGap = <K extends GapName>(
   gap: K,
   value: Values[K],
 ): Draft => ({...draft, values: {...draft.values, [gap]: value}});
+
+/**
+ * Points a target or command at a control and value. A command to a value the
+ * part cannot hold opens its "for …" gap, since the hub runs it only for a time.
+ */
+export function setControl(
+  draft: Draft,
+  gap: 'target' | 'command',
+  next: Target,
+): Draft {
+  if (gap === 'target')
+    return setGap(draft, gap, {...draft.values.target, ...next});
+  const command = {...draft.values.command, ...next};
+  const part = control(next.part);
+  if (part && !holdable(part, next.value)) command.for ??= null;
+  return setGap(draft, gap, command);
+}
 
 const toCondition = ({reading, op, number}: ConditionDraft): Condition =>
   op === 'below' ? {reading, below: number} : {reading, above: number};

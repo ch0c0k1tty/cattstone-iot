@@ -4,6 +4,7 @@ import {Button} from '@/components/ui/button.tsx';
 import {Input} from '@/components/ui/input.tsx';
 
 import {
+  setControl,
   setGap,
   type ConditionDraft,
   type Draft,
@@ -11,7 +12,12 @@ import {
   type Target,
   type Values,
 } from './draft.ts';
-import {durationSeconds, formatDuration, type Duration} from './format.ts';
+import {
+  durationSeconds,
+  formatDuration,
+  unitOf,
+  type Duration,
+} from './format.ts';
 import {
   changePart,
   control,
@@ -47,7 +53,8 @@ export function GapMenu({
   const setCondition = (next: ConditionDraft) => set(conditionGap, next);
   const controlGap = gap === 'command' ? 'command' : 'target';
   const chosen = values[controlGap];
-  const setChosen = (next: Target) => set(controlGap, {...chosen, ...next});
+  const setChosen = (next: Target) =>
+    onChange(setControl(draft, controlGap, next));
   // A keep rule holds its part with no time limit, which the hub allows only
   // at the part's usual value.
   const keeping = gap === 'target' && values.verb === 'keep';
@@ -266,7 +273,7 @@ function DurationEntry({
   current: Duration | undefined;
   onPick: (length: Duration) => void;
 }) {
-  const [unit, setUnit] = useState((current ?? presets[0]).slice(-1));
+  const [unit, setUnit] = useState(unitOf(current ?? presets[0]));
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-3 gap-1">

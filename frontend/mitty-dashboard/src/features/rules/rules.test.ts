@@ -1,8 +1,8 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {fromRule, newDraft, setGap, toRule} from './draft.ts';
+import {fromRule, newDraft, setControl, setGap, toRule} from './draft.ts';
 import type {Draft, Shape, Values} from './draft.ts';
-import {durationSeconds, formatDuration} from './format.ts';
+import {durationSeconds, formatDuration, unitOf} from './format.ts';
 import type {Rule} from './format.ts';
 import {
   changePart,
@@ -43,6 +43,13 @@ describe('durations', () => {
     for (const bad of ['0m', '01m', '1.5m', '10', 'm', '10d', '']) {
       expect(durationSeconds(bad)).toBeUndefined();
     }
+  });
+});
+
+describe('unitOf', () => {
+  it("reads a duration's unit, or seconds without one", () => {
+    expect(unitOf('5m')).toBe('m');
+    expect(unitOf(undefined)).toBe('s');
   });
 });
 
@@ -380,6 +387,25 @@ describe('parts from the hub', () => {
       part: 'plant-pump',
       value: 'on',
     });
+  });
+
+  it('opens a time for a command the part cannot hold', () => {
+    setParts(partsFromHub(HUB_PARTS));
+    const draft = newDraft('every', 'r1');
+    const run = {part: 'plant-pump', value: 'on'};
+    const stop = {part: 'plant-pump', value: 'off'};
+    const command = (d: Draft) => d.values.command;
+    expect(command(setControl(draft, 'command', run))).toStrictEqual({
+      ...run,
+      for: null,
+    });
+    const timed = setGap(draft, 'command', {...stop, for: '30s'});
+    expect(command(setControl(timed, 'command', run))).toStrictEqual({
+      ...run,
+      for: '30s',
+    });
+    expect(command(setControl(draft, 'command', stop))).toStrictEqual(stop);
+    expect(setControl(draft, 'target', run).values.target).toStrictEqual(run);
   });
 
   it("reads a hub part's sentence as in the demo", () => {
