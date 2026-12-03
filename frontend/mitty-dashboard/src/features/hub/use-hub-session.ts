@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { clearHubToken, getHubToken, HUB_MODE, onHubAuthLost } from "./token.ts";
+import {useCallback, useEffect, useState} from 'react';
+import {clearHubToken, getHubToken, HUB_MODE, onHubAuthLost} from './token.ts';
 
 /** Tracks whether the dashboard has a hub token. Outside hub mode (demo data) it is always signed in. */
 export function useHubSession() {
-  const [signedIn, setSignedIn] = useState(() => !HUB_MODE || Boolean(getHubToken()));
+  const [signedIn, setSignedIn] = useState(
+    () => !HUB_MODE || Boolean(getHubToken()),
+  );
 
   useEffect(() => onHubAuthLost(() => setSignedIn(false)), []);
 
@@ -12,5 +14,5 @@ export function useHubSession() {
     setSignedIn(false);
   }, []);
 
-  return { signedIn, setSignedIn, signOut };
+  return {signedIn, setSignedIn, signOut};
 }
