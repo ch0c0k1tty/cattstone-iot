@@ -25,7 +25,8 @@ void handleCommand(const String& command) {
   }
   if (command.startsWith("on ")) {
     long seconds = command.substring(3).toInt();
-    if (seconds >= 1 && seconds <= 30 && pump_start(&pump, seconds * 1000UL)) return;
+    if (seconds >= 1 && seconds <= 30 && pump_start(&pump, seconds * 1000UL))
+      return;
     Serial.println("Refused: use 1 to 30 seconds, with the pump off.");
     return;
   }
@@ -37,8 +38,10 @@ void readCommands() {
     char c = Serial.read();
     if (c == '\n' || c == '\r') {
       line.trim();
-      if (lineTooLong) Serial.println("Command too long.");
-      else if (line.length() > 0) handleCommand(line);
+      if (lineTooLong)
+        Serial.println("Command too long.");
+      else if (line.length() > 0)
+        handleCommand(line);
       line = "";
       lineTooLong = false;
     } else if (line.length() < MAX_COMMAND_LENGTH) {

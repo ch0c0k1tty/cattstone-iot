@@ -43,7 +43,10 @@ class FakeLink : public mitty::FrameLink {
 // A hub, a session, and a fake bud that writes frames to the session.
 class Rig {
  public:
-  Rig() : session_(Config(), 5000), hub(clock, session_, Watering()), codec(kKey) {
+  Rig()
+      : session_(Config(), 5000),
+        hub(clock, session_, Watering()),
+        codec(kKey) {
     session_.SetLink(&link);
     hub.loadDemoHousehold();
   }

@@ -1,26 +1,26 @@
 /** UI-facing types, intentionally independent of the future hub wire format. */
-export type ConnectionStatus = "online" | "offline" | "unknown";
-export type PartKind = "sensor" | "actor";
+export type ConnectionStatus = 'online' | 'offline' | 'unknown';
+export type PartKind = 'sensor' | 'actor';
 export type ReadingValue = number | string | boolean | null;
 
 export interface HistoryPoint {
   at: string; // ISO 8601 timestamp
   value: ReadingValue;
-  source?: "system" | "person";
+  source?: 'system' | 'person';
 }
 
 export interface Metric {
   id: string;
   label: string;
-  kind: "reading" | "control" | "moment";
+  kind: 'reading' | 'control' | 'moment';
   value: ReadingValue;
   unit?: string;
-  format?: "line" | "level" | "shade" | "band" | "ticks";
+  format?: 'line' | 'level' | 'shade' | 'band' | 'ticks';
   min?: number;
   max?: number;
   usual?: ReadingValue;
-  options?: Array<{ label: string; value: string }>;
-  thresholds?: Array<{ value: number; label: string }>;
+  options?: Array<{label: string; value: string}>;
+  thresholds?: Array<{value: number; label: string}>;
   history: HistoryPoint[];
   writable?: boolean;
 }
@@ -72,5 +72,9 @@ export interface PartsSnapshot {
 /** The API adapter is the only thing that changes when endpoints are chosen. */
 export interface PartsDataSource {
   getSnapshot(signal?: AbortSignal): Promise<PartsSnapshot>;
-  setControl(partId: string, metricId: string, value: ReadingValue): Promise<void>;
+  setControl(
+    partId: string,
+    metricId: string,
+    value: ReadingValue,
+  ): Promise<void>;
 }

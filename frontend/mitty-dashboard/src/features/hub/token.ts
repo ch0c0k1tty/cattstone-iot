@@ -1,14 +1,14 @@
 /** Where the dashboard keeps the hub token. It lives in this tab's session storage, never in the URL. */
-const KEY = "mitty-hub-token";
-const AUTH_LOST = "mitty-hub-auth-lost";
+const KEY = 'mitty-hub-token';
+const AUTH_LOST = 'mitty-hub-auth-lost';
 
 /** True when the dashboard was built for a real hub (`vite --mode hub`). */
-export const HUB_MODE = import.meta.env.VITE_DATA_SOURCE === "hub";
+export const HUB_MODE = import.meta.env.VITE_DATA_SOURCE === 'hub';
 
 export class HubAuthError extends Error {
   constructor() {
-    super("Sign in to the hub to continue.");
-    this.name = "HubAuthError";
+    super('Sign in to the hub to continue.');
+    this.name = 'HubAuthError';
   }
 }
 
