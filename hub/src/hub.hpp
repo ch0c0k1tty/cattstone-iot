@@ -174,6 +174,9 @@ public:
     // Inputs from buds
     bool onReading(const std::string& partId, double value);
     bool onOutputReport(const std::string& partId, const std::string& state, const std::string& commandId);
+    // The bud refused a pending command (a REFUSE frame). Fails the command with
+    // reason "bud_refused_<reason>". Returns false if no such command is pending.
+    bool onOutputRefused(const std::string& commandId, const std::string& reason);
     bool setBudOnline(const std::string& budId, bool online);
 
     // Inputs from users (via the API)

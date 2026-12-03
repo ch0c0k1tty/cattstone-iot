@@ -67,7 +67,7 @@ A value must match its member: a number is within the member's range and unit, a
 | `0x02` | `DESCRIBE` | bud → hub | One component: `u8` socket, `u16` component type ID. Lets the hub list the bud's parts. |
 | `0x10` | `READING` | bud → hub | `u32` age in milliseconds, then the value. |
 | `0x11` | `MOMENT` | bud → hub | `u32` age in milliseconds. A button press or other instant. No value. |
-| `0x20` | `COMMAND` | hub → bud | The desired value for a control. |
+| `0x20` | `COMMAND` | hub → bud | The desired value for a control. For a timed run, the value is followed by a `u16` run time in seconds, and the bud's own timer ends the run. |
 | `0x21` | `APPLIED` | bud → hub | The value the bud has driven the hardware to. |
 | `0x22` | `SYNC` | hub → bud | Sent after a reconnect: the rules and Settings the bud needs. Value: none. Extra: `u8` item count, then items of `u8` member and a value. Hub-dependent inputs stay unknown on the bud until this arrives. |
 | `0x30` | `ACK` | both | `u32` counter of the message being acknowledged. |

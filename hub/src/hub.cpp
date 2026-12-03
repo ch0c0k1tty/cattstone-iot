@@ -428,6 +428,27 @@ bool Hub::onOutputReport(const std::string& partId, const std::string& state, co
     return true;
 }
 
+bool Hub::onOutputRefused(const std::string& commandId, const std::string& reason) {
+    std::lock_guard<std::mutex> lock(mu_);
+    auto it = commands_.find(commandId);
+    if (it == commands_.end() || it->second.status != "pending") return false;
+    Command& c = it->second;
+    const int64_t now = clock_.nowMs();
+    c.status = "failed";
+    c.reason = "bud_refused_" + reason;
+    c.updatedMs = now;
+    Part* p = findPart(c.partId);
+    if (!p) return true;
+    if (Bud* b = findBud(p->budId)) b->lastSeenMs = now;
+    if (p->activeCommand == c.id) {
+        p->pending = false;
+        p->activeCommand.clear();
+        p->desired = p->reported ? *p->reported : "off";  // nothing changed on the bud
+    }
+    logLocked("fault", c.partId, p->name + " refused " + c.requestedState + " (" + reason + ")");
+    return true;
+}
+
 // Stops the pump if running conditions are no longer safe.
 void Hub::enforceSafetyLocked() {
     const int64_t now = clock_.nowMs();

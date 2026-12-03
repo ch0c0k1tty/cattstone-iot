@@ -222,6 +222,21 @@ int main() {
         CHECK(r.hub.getCommand(c.command.id)->status == "failed");
     });
 
+    test("a command the bud refuses fails and clears pending", [] {
+        Rig r; r.up();
+        CommandResult c = r.on();
+        CHECK(r.hub.onOutputRefused(c.command.id, "blocked_by_safeguard"));
+        CHECK(r.hub.getCommand(c.command.id)->status == "failed");
+        CHECK(r.hub.getCommand(c.command.id)->reason == "bud_refused_blocked_by_safeguard");
+        Part p = r.part("plant-pump");
+        CHECK(!p.pending);
+        CHECK(p.desired == "off");
+        CHECK(r.activityMentions("refused on"));
+        CHECK(!r.hub.onOutputRefused(c.command.id, "malformed"));  // already failed
+        CHECK(!r.hub.onOutputRefused("no-such-command", "malformed"));
+        CHECK(r.on().ok);  // the pump can be asked again
+    });
+
     test("manual command is blocked when the tank is low", [] {
         Rig r; r.up(25, 10);
         CommandResult c = r.on();

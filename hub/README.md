@@ -1,7 +1,7 @@
 # Mitty hub (MVP prototype)
 
-A small C++17 hub that runs the watering example end to end against a **simulated bud**.
-It also serves the React dashboard. The BLE transport is not built yet.
+A small C++17 hub that runs the watering example end to end against a **simulated bud**,
+or a real bud over Bluetooth Low Energy on Linux. It also serves the React dashboard.
 
 ## Build and test
 
@@ -54,13 +54,25 @@ Without `--static-dir` the hub serves only the API. The dashboard files are publ
 MITTY_TOKEN="$MITTY_TOKEN" hub/scripts/sim-demo.sh http://127.0.0.1:8080
 ```
 
+## Real bud over BLE
+
+On Linux with Bluetooth, such as a Raspberry Pi:
+
+```bash
+MITTY_TOKEN=... MITTY_BUD_KEY=<key as hex> sudo -E ./build/mitty-hub --ble AA:BB:CC:DD:EE:FF --demo-fixed-tank
+```
+
+The bud must follow [shared/ble_transport.md](../shared/ble_transport.md). Find its address with `bluetoothctl scan le`. Without `sudo`, run `sudo setcap cap_net_raw,cap_net_admin+eip build/mitty-hub` once after each build. BUILDING.md section 6 has the full steps and fixes for common errors.
+
 ## Options
 
 | Option | Meaning |
 |---|---|
-| `--sim` | Required for now. Uses the simulated bud. |
+| `--sim` | Use the simulated bud. Use this or `--ble`. |
+| `--ble <address>` | Connect to a real bud over BLE (Linux only). Needs `MITTY_BUD_KEY` set to the bud's 16-byte key as 32 hex digits. |
+| `--ble-random-address` | The bud's address is random, not public. |
 | `--static-dir <path>` | Serve the built dashboard from this folder. |
-| `--dev` | Adds `POST /dev/sim` (change soil, tank, online). Only allowed on 127.0.0.1. |
+| `--dev` | Adds `POST /dev/sim` (change soil, tank, online). Only with `--sim`, and only on 127.0.0.1. |
 | `--data-dir <path>` | Keep automations in `<path>/automations.json`. Without it they are kept in memory only. An unreadable file is renamed to `automations.json.bad` and the hub starts with none. |
 | `--port <n>` | Default 8080. |
 | `--bind <ipv4>` | Default 127.0.0.1. Anything else exposes the hub on your network without TLS. |
@@ -92,14 +104,21 @@ curl -H "Authorization: Bearer $MITTY_TOKEN" "http://127.0.0.1:8080/api/v1/activ
 | `src/automations.*` | Stores automations in memory and in `automations.json` |
 | `src/http.*` | Small HTTP server |
 | `src/static_site.*` | Serves the dashboard `dist` folder safely |
-| `src/sim.*` | Simulated bud (replace with BLE transport later) |
+| `src/sim.*` | Simulated bud |
+| `src/bud_frame.*` | Encodes and decodes bud frames (`shared/message_format.md`) |
+| `src/bud_session.*` | Speaks the frame protocol with a real bud and turns it into hub calls |
+| `src/att_client.*` | Minimal GATT client for the Mitty bud service |
+| `src/ble_linux.*` | Linux Bluetooth socket and reconnect loop |
 | `scripts/sim-demo.sh` | Drives the simulated bud through its failure cases |
 | `src/json.*` | Small JSON reader/writer |
-| `tests/test_hub.cpp` | The tests, no framework needed |
+| `tests/test_hub.cpp` | Hub, API, and simulation checks, no framework needed |
+| `tests/bud_frame_test.cc` | Frame codec, checked against the bud's codec in `buds/src/protocol` |
+| `tests/bud_session_test.cc` | Bud session with a fake bud |
+| `tests/att_client_test.cc` | GATT client against a fake bud over a socket pair |
 
 ## Not done yet
 
-- BLE transport and bud pairing.
+- Choosing a bud and a pairing window. The hub connects to the address it's given, pairs with Just Works, and takes the bud's key from `MITTY_BUD_KEY` (see `shared/ble_transport.md`).
 - WebSocket live updates. The dashboard polls every 5 seconds (one `/space` call plus one history call per part).
 - Saving history to disk. A restart loses history and starts with unknown readings and no timed run. Automations are the only thing kept, with `--data-dir`.
 - TLS, accounts, sessions, PIN login, login rate limits. One shared bearer token only, kept in the browser tab's session storage over plain HTTP.

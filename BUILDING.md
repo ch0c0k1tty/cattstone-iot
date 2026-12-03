@@ -1,6 +1,6 @@
 # Building and Running Mitty
 
-This guide covers building the hub, running its tests, building the dashboard, and running everything together on your computer. The hub currently uses a **simulated bud**, so you don't need any hardware.
+This guide covers building the hub, running its tests, building the dashboard, and running everything together on your computer. By default the hub uses a **simulated bud**, so you don't need any hardware. Section 6 covers connecting a real bud over Bluetooth.
 
 ## Requirements
 
@@ -18,10 +18,10 @@ Install the tools:
 ```bash
 # macOS
 xcode-select --install
-brew install cmake node
+brew install cmake node openssl@3
 
 # Ubuntu / Debian
-sudo apt install build-essential cmake nodejs npm
+sudo apt install build-essential cmake libssl-dev nodejs npm
 ```
 
 Check your versions:
@@ -148,16 +148,48 @@ To run every case at once, run the demo script. It covers a normal run, a slow c
 hub/scripts/sim-demo.sh http://127.0.0.1:8080
 ```
 
+## 6. Run with a real bud
+
+The hub can also connect to a real bud over Bluetooth Low Energy. This needs a Linux computer with Bluetooth, such as a Raspberry Pi. It doesn't work on macOS or Windows, so use `--sim` there. The bud's firmware must follow [shared/ble_transport.md](shared/ble_transport.md).
+
+1. Turn on Bluetooth and find the bud's address. It advertises a name that starts with `Mitty`:
+
+   ```bash
+   bluetoothctl power on
+   bluetoothctl --timeout 10 scan le
+   ```
+
+2. Start the hub with the bud's address and the bud's 16-byte key as 32 hex digits. The key below is the demo bud's (`mitty-demo-key01` in `buds/demo_bud/demo_bud.ino`):
+
+   ```bash
+   export MITTY_TOKEN=<your token>
+   export MITTY_BUD_KEY=6d697474792d64656d6f2d6b65793031
+   sudo -E ./hub/build/mitty-hub --ble AA:BB:CC:DD:EE:FF \
+     --static-dir frontend/mitty-dashboard/dist --demo-fixed-tank
+   ```
+
+   - Opening a Bluetooth socket needs root, so this uses `sudo -E`, which keeps your variables. To run without `sudo`, run `sudo setcap cap_net_raw,cap_net_admin+eip hub/build/mitty-hub` once after each build.
+   - Leave out `--demo-fixed-tank` if the bud has a tank sensor.
+   - If the bud uses a random address, add `--ble-random-address`.
+   - The hub asks Linux for an encrypted link, and Linux pairs with the bud on the first connection (Just Works, no PIN).
+
+3. The hub prints `BLE: connected to ... (MTU ...)` once it's connected, and the dashboard shows the bud online after the bud says hello. If the link drops, the hub keeps trying to reconnect every 3 seconds.
+
+`--dev` and `/dev/sim` only work with `--sim`.
+
 ## Hub options
 
 | Option | Meaning |
 |---|---|
-| `--sim` | Required for now. Uses the simulated bud, since Bluetooth isn't built yet. |
+| `--sim` | Uses the simulated bud. Use this or `--ble`. |
+| `--ble <address>` | Connects to a real bud over Bluetooth, on Linux only. Needs `MITTY_BUD_KEY`. See section 6. |
+| `--ble-random-address` | The bud's Bluetooth address is random, not public. |
 | `--static-dir <path>` | Serve the built dashboard from this folder. Without it, the hub serves only the API. |
-| `--dev` | Enables `POST /dev/sim`. Only allowed on `127.0.0.1`. |
+| `--dev` | Enables `POST /dev/sim`. Only with `--sim`, and only on `127.0.0.1`. |
 | `--port <n>` | Port to listen on. Default `8080`. |
 | `--bind <ipv4>` | Address to listen on. Default `127.0.0.1`. Any other address exposes the hub on your network without encryption. |
 | `--watering-interval-seconds <n>` | How often the watering action checks the soil. Default `1800`. |
+| `--demo-fixed-tank` | **Demo only**, for a bud with no tank sensor. The hub reports a fixed 50% tank level, so it can't stop the pump running dry. |
 
 ## Running in CLion
 
@@ -188,11 +220,18 @@ npm run build:hub
 | The page says **Demo Mode** | It was built with `npm run build` instead of `npm run build:hub`. Rebuild it, then hard-refresh with `Cmd+Shift+R`. |
 | `npm was not found` during the CMake build | CLion can't see Node. Add your Node folder to `PATH` in the CMake profile's **Environment** field. |
 | `Unknown argument --static-dir` from CMake | Hub options were put in **CMake options**. Move them to the run configuration's **Program arguments**. |
+| `BLE needs Linux` | `--ble` only works on Linux. Use `--sim` on macOS and Windows. |
+| `Could not open a Bluetooth socket` | The computer has no Bluetooth adapter, or it's off. Run `bluetoothctl power on`. |
+| `connect: Operation not permitted` | Run with `sudo -E`, or use `setcap` as in section 6. |
+| `the bud did not answer` | Check the address with `bluetoothctl scan le`, and check that the bud is on and advertising. Add `--ble-random-address` if its address is random. |
+| `setup failed: the bud allows an MTU of 23` | In the bud's firmware, call `BLEDevice::setMTU()` with at least 67 before advertising. |
+| `setup failed: the bud has no Mitty bud service` | The bud's service UUID doesn't match [shared/ble_transport.md](shared/ble_transport.md). |
+| Connected, but the bud never shows online | The bud's key doesn't match `MITTY_BUD_KEY`, so the hub drops its frames. Or the link isn't encrypted, so the bud never says hello. If the bud kept a bond from an earlier hub, erase its flash, and run `bluetoothctl remove <address>` on the hub. |
 | `npm run dev:hub` can't reach the hub | The Vite dev server has no proxy to the hub yet. Use the hub-served build from step 4. |
 
 ## Current limits
 
-- The hub uses a simulated bud. Bluetooth and pairing aren't built yet.
+- Bluetooth connects to one bud by its address. Pairing is Just Works, and the demo bud's key is written in its source.
 - Nothing is saved to disk, so a restart clears history.
 - Sign-in uses one shared token over plain HTTP, so keep the hub on `127.0.0.1`.
 - The dashboard checks for updates every 5 seconds, because live updates aren't built yet.
