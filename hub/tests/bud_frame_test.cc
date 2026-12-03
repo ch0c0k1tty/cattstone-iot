@@ -25,8 +25,8 @@ bool BudTag(void* ctx, const uint8_t* data, size_t len,
   const auto* key = static_cast<const std::vector<uint8_t>*>(ctx);
   uint8_t full[EVP_MAX_MD_SIZE];
   unsigned int size = 0;
-  if (!HMAC(EVP_sha256(), key->data(), static_cast<int>(key->size()), data,
-            len, full, &size)) {
+  if (!HMAC(EVP_sha256(), key->data(), static_cast<int>(key->size()), data, len,
+            full, &size)) {
     return false;
   }
   std::memcpy(tag, full, MITTY_TAG_SIZE);

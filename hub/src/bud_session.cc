@@ -272,10 +272,11 @@ void BudSession::StartCommand(const OutputRequest& request, int64_t now_ms) {
   out.counter = next_counter_++;
   out.command_id = request.commandId;
   out.on = request.state == "on";
-  // The bud runs the pump only for a stated time, and refuses an on without one.
+  // The bud runs the pump only for a stated time, and refuses an on without
+  // one.
   if (out.on) {
-    out.duration_s = static_cast<uint16_t>(
-        std::clamp(request.durationSeconds, 0, 0xFFFF));
+    out.duration_s =
+        static_cast<uint16_t>(std::clamp(request.durationSeconds, 0, 0xFFFF));
   }
   out.expires_at_ms = request.expiresAtMs;
   out.last_sent_ms = now_ms;

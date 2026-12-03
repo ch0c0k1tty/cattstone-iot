@@ -137,8 +137,8 @@ int BleLink::Connect(std::string* error) {
   // The bud only talks over an encrypted link. The kernel pairs with it
   // (Just Works) or uses the stored bond before connect() completes.
   const BtSecurity security{kBtSecurityMedium, 0};
-  if (setsockopt(fd, kSolBluetooth, kBtSecurity, &security,
-                 sizeof(security)) < 0) {
+  if (setsockopt(fd, kSolBluetooth, kBtSecurity, &security, sizeof(security)) <
+      0) {
     *error = std::string("setsockopt(BT_SECURITY): ") + std::strerror(errno);
     close(fd);
     return -1;

@@ -264,8 +264,7 @@ class MockCodec {
       r.status = DecodeStatus::kBadLength;
       return r;
     }
-    const FrameTag expected =
-        ComputeTag(frame.data(), frame.size() - kTagSize);
+    const FrameTag expected = ComputeTag(frame.data(), frame.size() - kTagSize);
     if (!std::equal(expected.begin(), expected.end(),
                     frame.data() + frame.size() - kTagSize)) {
       r.status = DecodeStatus::kBadTag;
@@ -750,9 +749,7 @@ class MockHubManager {
   }
 
   const std::vector<PendingCommand>& commands() const { return pending_; }
-  const std::map<uint16_t, uint16_t>& components() const {
-    return components_;
-  }
+  const std::map<uint16_t, uint16_t>& components() const { return components_; }
   const std::vector<HubFault>& faults() const { return faults_; }
   const std::vector<Message>& moments() const { return moments_; }
 
