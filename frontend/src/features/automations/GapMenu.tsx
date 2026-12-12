@@ -21,12 +21,11 @@ import {
 import {
   changePart,
   control,
-  controls,
   fitsRun,
   holdable,
   ruleAllows,
   reading,
-  readings,
+  type Phrasebook,
 } from './phrasebook.ts';
 import {VERB_CHOICES, wording, type Opener} from './sentence.ts';
 
@@ -38,10 +37,12 @@ const FOR_PRESETS = ['10s', '30s', '1m', '5m'];
 export function GapMenu({
   draft,
   open: {gap, menu},
+  phrasebook,
   onChange,
 }: {
   draft: Draft;
   open: Opener;
+  phrasebook: Phrasebook;
   onChange: (draft: Draft) => void;
 }) {
   const {values} = draft;
@@ -55,7 +56,7 @@ export function GapMenu({
   const controlGap = gap === 'command' ? 'command' : 'target';
   const chosen = values[controlGap];
   const setChosen = (next: Target) =>
-    onChange(setControl(draft, controlGap, next));
+    onChange(setControl(draft, controlGap, next, phrasebook));
   // A keep or never rule limits the values its part can take.
   const verb = gap === 'target' ? values.verb : undefined;
 
@@ -70,7 +71,7 @@ export function GapMenu({
       );
     case 'condition':
       return choices(
-        readings().flatMap(part =>
+        phrasebook.readings.flatMap(part =>
           OPS.map(op => ({
             label: `${part.name} ${part.noun} is ${op} …`,
             current: condition?.reading === part.id && condition.op === op,
@@ -90,7 +91,7 @@ export function GapMenu({
         )
       );
     case 'number': {
-      const part = condition && reading(condition.reading);
+      const part = condition && reading(phrasebook, condition.reading);
       if (!condition || !part) return null;
       return (
         <Entry
@@ -114,14 +115,14 @@ export function GapMenu({
     }
     case 'part':
       return choices(
-        controls().map(part => ({
+        phrasebook.controls.map(part => ({
           label: part.name,
           current: chosen?.part === part.id,
-          pick: () => setChosen(changePart(chosen, part.id, verb)),
+          pick: () => setChosen(changePart(phrasebook, chosen, part.id, verb)),
         })),
       );
     case 'value': {
-      const part = chosen && control(chosen.part);
+      const part = chosen && control(phrasebook, chosen.part);
       if (!part) return null;
       return choices(
         Object.entries(part.values)
@@ -135,7 +136,7 @@ export function GapMenu({
     }
     case 'command':
       return choices(
-        controls().flatMap(part =>
+        phrasebook.controls.flatMap(part =>
           Object.entries(part.values).flatMap(([value, words]) => {
             const label = `${words.verb} ${part.name}`;
             const command = {part: part.id, value};
@@ -160,7 +161,7 @@ export function GapMenu({
         );
       }
       const {command} = values;
-      const part = command && control(command.part);
+      const part = command && control(phrasebook, command.part);
       return (
         command &&
         part && (

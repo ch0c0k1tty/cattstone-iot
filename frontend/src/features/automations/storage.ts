@@ -1,14 +1,21 @@
 import {fromRule} from './draft.ts';
 import type {Automation, RuleDocument} from './format.ts';
+import {DEMO_PHRASEBOOK, type Phrasebook} from './phrasebook.ts';
 import {tokens} from './sentence.ts';
+
+/** The automations, and the phrasebook their rules are read with. */
+export interface Loaded {
+  doc: RuleDocument;
+  phrasebook: Phrasebook;
+}
 
 /**
  * Where automations live. The hook awaits every call, whichever build it is.
  */
 export interface RuleStorage {
-  /** The document to start with, or null when it has to be loaded first. */
-  initial(): RuleDocument | null;
-  load(): Promise<RuleDocument>;
+  /** What to start with, or null when it has to be loaded first. */
+  initial(): Loaded | null;
+  load(): Promise<Loaded>;
   /** Creates or replaces one automation. */
   put(automation: Automation): Promise<void>;
   /** Creates one automation. Rejects when the id is already taken. */
@@ -59,7 +66,9 @@ export function load(stored: string | null): RuleDocument {
     if (doc?.version === 1) {
       // Reading every rule throws on a document the page could not show.
       for (const automation of doc.automations) {
-        automation.rules.forEach(rule => tokens(fromRule(rule)));
+        automation.rules.forEach(rule =>
+          tokens(fromRule(rule), DEMO_PHRASEBOOK),
+        );
       }
       return doc;
     }
@@ -76,6 +85,8 @@ function read(): RuleDocument {
     return SAMPLE;
   }
 }
+
+const readLoaded = (): Loaded => ({doc: read(), phrasebook: DEMO_PHRASEBOOK});
 
 function write(change: (automations: Automation[]) => Automation[]) {
   const doc = read();
@@ -101,8 +112,8 @@ const put = async (automation: Automation) => write(upsert(automation));
  * sample automation.
  */
 export const localRules: RuleStorage = {
-  initial: read,
-  load: async () => read(),
+  initial: readLoaded,
+  load: async () => readLoaded(),
   put,
   create: put,
   remove: async id =>

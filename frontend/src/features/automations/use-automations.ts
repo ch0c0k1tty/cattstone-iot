@@ -3,9 +3,10 @@ import {useEffect, useReducer, useState} from 'react';
 import {HUB_MODE} from '@/features/hub/token.ts';
 
 import {newDraft, toRule, type Draft, type Shape} from './draft.ts';
-import type {Automation, Rule, RuleDocument} from './format.ts';
+import type {Automation, Rule} from './format.ts';
 import {hubRules, problemFrom, type Problem} from './hub-rules.ts';
-import {localRules} from './storage.ts';
+import type {Phrasebook} from './phrasebook.ts';
+import {localRules, type Loaded} from './storage.ts';
 
 // Drafts are held in memory, so reloading the page drops them. Saved
 // automations go through `storage`, and the page changes only after it
@@ -18,7 +19,8 @@ const storage = HUB_MODE ? hubRules : localRules;
  */
 export const NEW_AUTOMATION = '';
 
-export type Status = 'loading' | 'ready' | {error: string};
+/** Where loading stands. Once ready, it holds the phrasebook for the rules. */
+type Status = 'loading' | {error: string} | {phrasebook: Phrasebook};
 
 /** "Water fern" becomes "water-fern", with a number added if it is taken. */
 export function newId(name: string, taken: string[]): string {
@@ -64,9 +66,9 @@ export function oneAtATime(onChange: () => void) {
   };
 }
 
-/** Loads the stored document into the page, or the reason it could not. */
+/** Loads the stored automations into the page, or the reason it could not. */
 function loadInto(
-  setSaved: (doc: RuleDocument) => void,
+  setSaved: (loaded: Loaded) => void,
   setLoadError: (message: string | undefined) => void,
 ) {
   // problemFrom gives nothing for a lost sign-in, which brings back the
@@ -90,9 +92,9 @@ export function useAutomations() {
     if (!saved) void loadInto(setSaved, setLoadError);
   }, [saved]);
 
-  const automations = saved?.automations ?? [];
+  const automations = saved?.doc.automations ?? [];
   const status: Status = saved
-    ? 'ready'
+    ? {phrasebook: saved.phrasebook}
     : loadError
       ? {error: loadError}
       : 'loading';
@@ -115,7 +117,13 @@ export function useAutomations() {
         setProblems(all => ({...all, [key]: problemFrom(error)}));
         return false;
       }
-      setSaved(doc => doc && {...doc, automations: change(doc.automations)});
+      setSaved(
+        loaded =>
+          loaded && {
+            ...loaded,
+            doc: {...loaded.doc, automations: change(loaded.doc.automations)},
+          },
+      );
       setProblems(all => ({...all, [key]: null}));
       return true;
     });
@@ -208,7 +216,10 @@ export function useAutomations() {
 
     /** Saves every complete draft. Drafts with empty spots stay drafts. */
     async save(automationId: string) {
-      const complete = draftsOf(automationId).flatMap(d => toRule(d) ?? []);
+      if (!saved) return;
+      const complete = draftsOf(automationId).flatMap(
+        d => toRule(d, saved.phrasebook) ?? [],
+      );
       const stored = await putRules(automationId, rules => [
         ...rules.map(r => complete.find(rule => rule.id === r.id) ?? r),
         ...complete.filter(rule => !rules.some(r => r.id === rule.id)),

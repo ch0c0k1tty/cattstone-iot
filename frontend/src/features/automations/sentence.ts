@@ -1,6 +1,6 @@
 import type {Draft, GapName, Values} from './draft.ts';
 import {formatDuration} from './format.ts';
-import {control, reading} from './phrasebook.ts';
+import {control, reading, type Phrasebook} from './phrasebook.ts';
 
 type MenuKind =
   | 'verb'
@@ -106,7 +106,11 @@ export const wording = (gap: GapName, values: Values) =>
   gap === 'target' && values.verb !== 'never' ? 'state' : 'verb';
 
 /** A filled gap's tokens, or undefined while the gap is empty. */
-function filled(gap: GapName, values: Values): Token[] | undefined {
+function filled(
+  gap: GapName,
+  values: Values,
+  phrasebook: Phrasebook,
+): Token[] | undefined {
   const token = (
     style: Token['style'],
     text: string,
@@ -119,7 +123,7 @@ function filled(gap: GapName, values: Values): Token[] | undefined {
     case 'condition':
     case 'onlyIf': {
       const condition = values[gap];
-      const part = condition && reading(condition.reading);
+      const part = condition && reading(phrasebook, condition.reading);
       if (!condition || !part) return undefined;
       return [
         token('part', `${part.name} ${part.noun}`, 'condition'),
@@ -136,7 +140,7 @@ function filled(gap: GapName, values: Values): Token[] | undefined {
     case 'target':
     case 'command': {
       const chosen = values[gap];
-      const part = chosen && control(chosen.part);
+      const part = chosen && control(phrasebook, chosen.part);
       if (!chosen || !part) return undefined;
       const name = token('part', part.name, 'part');
       const words = part.values[chosen.value]?.[wording(gap, values)] ?? '';
@@ -170,10 +174,10 @@ function filled(gap: GapName, values: Values): Token[] | undefined {
   }
 }
 
-export function tokens(draft: Draft): Token[] {
+export function tokens(draft: Draft, phrasebook: Phrasebook): Token[] {
   return template(draft).flatMap(piece =>
     'gap' in piece
-      ? (filled(piece.gap, draft.values) ?? [
+      ? (filled(piece.gap, draft.values, phrasebook) ?? [
           {
             text: piece.prompt,
             style: 'hole',
@@ -185,7 +189,7 @@ export function tokens(draft: Draft): Token[] {
 }
 
 /** What to open next: the first empty spot in reading order. */
-export const firstHole = (draft: Draft) =>
-  tokens(draft).find(token => token.style === 'hole')?.open;
+export const firstHole = (draft: Draft, phrasebook: Phrasebook) =>
+  tokens(draft, phrasebook).find(token => token.style === 'hole')?.open;
 
 export const openerKey = (open: Opener) => `${open.gap}:${open.menu}`;

@@ -11,6 +11,7 @@ import {
 
 import {setGap, type Draft} from './draft.ts';
 import {GapMenu} from './GapMenu.tsx';
+import type {Phrasebook} from './phrasebook.ts';
 import {openerKey, tokens, type Token} from './sentence.ts';
 
 const STYLES: Record<Token['style'], string> = {
@@ -28,18 +29,20 @@ const STYLES: Record<Token['style'], string> = {
  */
 export function Sentence({
   draft,
+  phrasebook,
   open,
   onOpen,
   onChange,
 }: {
   draft: Draft;
+  phrasebook: Phrasebook;
   open?: string | null;
   onOpen?: (key: string | null) => void;
   onChange?: (draft: Draft) => void;
 }) {
   return (
     <span className="text-sm leading-8">
-      {tokens(draft).map((token, i) => {
+      {tokens(draft, phrasebook).map((token, i) => {
         const space = token.style === 'punct' || i === 0 ? '' : ' ';
         const style = STYLES[token.style];
         const {open: opener} = token;
@@ -59,7 +62,12 @@ export function Sentence({
                 {token.text}
               </PopoverTrigger>
               <PopoverContent align="start" className="w-64 gap-1">
-                <GapMenu draft={draft} open={opener} onChange={onChange} />
+                <GapMenu
+                  draft={draft}
+                  open={opener}
+                  phrasebook={phrasebook}
+                  onChange={onChange}
+                />
               </PopoverContent>
             </Popover>
           ) : (
@@ -78,6 +86,7 @@ export function Sentence({
 
 export function RuleCard({
   draft,
+  phrasebook,
   unsaved,
   busy = false,
   problem,
@@ -88,6 +97,7 @@ export function RuleCard({
   onDelete,
 }: {
   draft: Draft;
+  phrasebook: Phrasebook;
   unsaved: boolean;
   /**
    * Whether a write to this rule's automation is pending, which holds off
@@ -111,7 +121,13 @@ export function RuleCard({
         values.verb === 'never' && 'bg-amber-50 dark:bg-amber-950/30',
       )}
     >
-      <Sentence draft={draft} open={open} onOpen={onOpen} onChange={onChange} />
+      <Sentence
+        draft={draft}
+        phrasebook={phrasebook}
+        open={open}
+        onOpen={onOpen}
+        onChange={onChange}
+      />
       <div className="flex gap-1">
         {shape !== 'while' && values.onlyIf === undefined && (
           <Button

@@ -1,6 +1,6 @@
 // The parts a rule can mention and the words for them. The demo build uses a
-// fixed list, and a hub build replaces it with the hub's parts before the
-// editor first renders.
+// fixed phrasebook, and a hub build makes one from the hub's parts when it
+// loads the automations.
 
 import {durationSeconds, type Duration} from './format.ts';
 
@@ -30,7 +30,8 @@ export interface ControlPart {
   maxRunSeconds?: number;
 }
 
-interface Parts {
+/** The parts a rule can mention, as readings and controls. */
+export interface Phrasebook {
   readings: ReadingPart[];
   controls: ControlPart[];
 }
@@ -58,7 +59,7 @@ const WORDS_BY_PART_TYPE: Record<string, Words> = {
 
 const PERCENT = {min: 0, max: 100};
 
-export const DEMO_PARTS: Parts = {
+export const DEMO_PHRASEBOOK: Phrasebook = {
   readings: [
     {
       id: 'fern-soil',
@@ -79,20 +80,10 @@ export const DEMO_PARTS: Parts = {
   ],
 };
 
-let parts = DEMO_PARTS;
-
-/**
- * Replaces the parts list. A hub build calls it before the editor first
- * renders.
- */
-export function setParts(next: Parts) {
-  parts = next;
-}
-
-export const readings = () => parts.readings;
-export const controls = () => parts.controls;
-export const reading = (id: string) => readings().find(part => part.id === id);
-export const control = (id: string) => controls().find(part => part.id === id);
+export const reading = (phrasebook: Phrasebook, id: string) =>
+  phrasebook.readings.find(part => part.id === id);
+export const control = (phrasebook: Phrasebook, id: string) =>
+  phrasebook.controls.find(part => part.id === id);
 
 function readingOf(part: HubPart): ReadingPart[] {
   const [first] = part.readings;
@@ -125,7 +116,7 @@ function controlOf(part: HubPart): ControlPart[] {
 }
 
 /** The hub's parts as the editor's readings and controls. */
-export function partsFromHub(items: HubPart[]): Parts {
+export function phrasebookFromHub(items: HubPart[]): Phrasebook {
   return {
     readings: items.filter(p => p.kind === 'sensor').flatMap(readingOf),
     controls: items.filter(p => p.kind === 'actor').flatMap(controlOf),
@@ -168,11 +159,12 @@ export function fitsRun(part: ControlPart, length: Duration) {
  * verb allows.
  */
 export function changePart(
+  phrasebook: Phrasebook,
   current: {value: string} | undefined,
   partId: string,
   verb?: string,
 ): {part: string; value: string} {
-  const part = control(partId);
+  const part = control(phrasebook, partId);
   if (!part) return {part: partId, value: ''};
   const values = Object.keys(part.values).filter(v =>
     ruleAllows(verb, part, v),

@@ -2,7 +2,7 @@ import {HubError, hubRequest} from '@/features/hub/request.ts';
 import {HubAuthError} from '@/features/hub/token.ts';
 
 import type {Automation, RuleDocument} from './format.ts';
-import {partsFromHub, setParts, type HubPart} from './phrasebook.ts';
+import {phrasebookFromHub, type HubPart} from './phrasebook.ts';
 import type {RuleStorage} from './storage.ts';
 
 /**
@@ -24,8 +24,8 @@ function send(automation: Automation, headers: Record<string, string> = {}) {
 }
 
 /**
- * The hub build's storage. Loading also takes the editor's parts from the
- * hub, so the editor can render once load() resolves.
+ * The hub build's storage. Loading also makes the phrasebook from the hub's
+ * parts.
  */
 export const hubRules: RuleStorage = {
   initial: () => null,
@@ -34,8 +34,8 @@ export const hubRules: RuleStorage = {
       hubRequest('/api/v1/automations'),
       hubRequest('/api/v1/parts'),
     ]);
-    setParts(partsFromHub((parts as {items: HubPart[]}).items));
-    return doc as RuleDocument;
+    const {items} = parts as {items: HubPart[]};
+    return {doc: doc as RuleDocument, phrasebook: phrasebookFromHub(items)};
   },
   put: automation => send(automation),
   create: automation => send(automation, {'If-None-Match': '*'}),
