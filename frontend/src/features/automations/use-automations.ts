@@ -6,7 +6,7 @@ import {newDraft, toRule, type Draft, type Shape} from './draft.ts';
 import type {Automation, Rule} from './format.ts';
 import {hubRules, problemFrom, type Problem} from './hub-rules.ts';
 import type {Phrasebook} from './phrasebook.ts';
-import {localRules, type Loaded} from './storage.ts';
+import {localRules, upsert, type Loaded} from './storage.ts';
 
 // Drafts are held in memory, so reloading the page drops them. Saved
 // automations go through `storage`, and the page changes only after it
@@ -197,11 +197,7 @@ export function useAutomations() {
 
     /** Stores a draft, starting one if the rule had none. */
     putDraft(automationId: string, draft: Draft) {
-      changeDrafts(automationId, list =>
-        list.some(d => d.id === draft.id)
-          ? list.map(d => (d.id === draft.id ? draft : d))
-          : [...list, draft],
-      );
+      changeDrafts(automationId, list => upsert(list, draft));
     },
 
     discardDraft(automationId: string, ruleId: string) {
@@ -220,10 +216,9 @@ export function useAutomations() {
       const complete = draftsOf(automationId).flatMap(
         d => toRule(d, saved.phrasebook) ?? [],
       );
-      const stored = await putRules(automationId, rules => [
-        ...rules.map(r => complete.find(rule => rule.id === r.id) ?? r),
-        ...complete.filter(rule => !rules.some(r => r.id === rule.id)),
-      ]);
+      const stored = await putRules(automationId, rules =>
+        complete.reduce(upsert, rules),
+      );
       if (!stored) return;
       const savedIds = new Set(complete.map(rule => rule.id));
       changeDrafts(automationId, list => list.filter(d => !savedIds.has(d.id)));

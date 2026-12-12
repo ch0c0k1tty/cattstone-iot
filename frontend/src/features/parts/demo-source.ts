@@ -164,14 +164,12 @@ const seed: PartsSnapshot = {
   ],
 };
 
-const clone = <T>(value: T): T => structuredClone(value);
-
 /** In-memory demo only. No hardware commands are sent. */
 export function createDemoPartsSource(): PartsDataSource {
-  const data = clone(seed);
+  const data = structuredClone(seed);
   return {
     async getSnapshot() {
-      return clone(data);
+      return structuredClone(data);
     },
     async setControl(partId: string, metricId: string, value: ReadingValue) {
       const metric = data.parts

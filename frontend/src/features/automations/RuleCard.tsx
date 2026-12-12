@@ -1,5 +1,5 @@
 import {Trash2} from 'lucide-react';
-import {cn} from 'cn';
+import {cn} from '@/lib/utils.ts';
 
 import {Button} from '@/components/ui/button.tsx';
 import {Card} from '@/components/ui/card.tsx';

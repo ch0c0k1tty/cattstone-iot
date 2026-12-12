@@ -1,5 +1,6 @@
 import {useState, type FormEvent} from 'react';
 
+import {EmptyState} from '@/components/EmptyState.tsx';
 import {Notice} from '@/components/Notice.tsx';
 import {PageHeader} from '@/components/PageHeader.tsx';
 import {Button} from '@/components/ui/button.tsx';
@@ -61,9 +62,7 @@ export function AutomationsPage() {
         </nav>
 
         {status === 'loading' ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading automations…
-          </p>
+          <EmptyState role="status">Loading automations…</EmptyState>
         ) : 'error' in status ? (
           <Problem text={status.error} />
         ) : automation ? (
@@ -74,9 +73,7 @@ export function AutomationsPage() {
             store={store}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Add an automation to start.
-          </p>
+          <EmptyState>Add an automation to start.</EmptyState>
         )}
       </div>
     </div>

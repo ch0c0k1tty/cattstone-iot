@@ -98,14 +98,15 @@ function write(change: (automations: Automation[]) => Automation[]) {
   }
 }
 
-function upsert(automation: Automation) {
-  return (automations: Automation[]) =>
-    automations.some(a => a.id === automation.id)
-      ? automations.map(a => (a.id === automation.id ? automation : a))
-      : [...automations, automation];
+/** The list with `item` in place of the entry with its id, or added last. */
+export function upsert<T extends {id: string}>(list: T[], item: T): T[] {
+  return list.some(entry => entry.id === item.id)
+    ? list.map(entry => (entry.id === item.id ? item : entry))
+    : [...list, item];
 }
 
-const put = async (automation: Automation) => write(upsert(automation));
+const put = async (automation: Automation) =>
+  write(automations => upsert(automations, automation));
 
 /**
  * The demo build's storage: this browser's localStorage, starting from the
