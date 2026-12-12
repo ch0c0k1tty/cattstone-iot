@@ -1,4 +1,7 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useState} from 'react';
+
+import {usePolling} from '@/lib/use-polling.ts';
+
 import type {PartsDataSource, PartsSnapshot, ReadingValue} from './types.ts';
 
 export function useParts(source: PartsDataSource, refreshMs = 5_000) {
@@ -24,20 +27,7 @@ export function useParts(source: PartsDataSource, refreshMs = 5_000) {
     [source],
   );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const initialRefresh = window.setTimeout(() => {
-      void refresh(controller.signal);
-    }, 0);
-    const id = window.setInterval(() => {
-      void refresh(controller.signal);
-    }, refreshMs);
-    return () => {
-      controller.abort();
-      window.clearTimeout(initialRefresh);
-      window.clearInterval(id);
-    };
-  }, [refresh, refreshMs]);
+  usePolling(refresh, refreshMs);
 
   const setControl = useCallback(
     async (partId: string, metricId: string, value: ReadingValue) => {

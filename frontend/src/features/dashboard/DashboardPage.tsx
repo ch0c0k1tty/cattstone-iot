@@ -1,4 +1,3 @@
-import {useEffect, useState} from 'react';
 import {AlertTriangle} from 'lucide-react';
 
 import {Notice} from '@/components/Notice.tsx';
@@ -10,12 +9,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card.tsx';
-import {hubRequest} from '@/features/hub/request.ts';
 import {HUB_MODE} from '@/features/hub/token.ts';
 import {cn} from '@/lib/utils.ts';
 
-// 'unknown' until the first health check answers.
-type HealthStatus = 'ok' | 'error' | 'unknown';
+import {useFaults} from './use-faults.ts';
+import {type HealthStatus, useHubHealth} from './use-hub-health.ts';
 
 const HEALTH: Record<
   HealthStatus,
@@ -41,94 +39,38 @@ const HEALTH: Record<
   },
 };
 
-interface WireFaults {
-  items: Array<{message: string}>;
-}
-
 export function DashboardPage() {
-  const [healthStatus, setHealthStatus] = useState<HealthStatus>('unknown');
-  // null until the first response, so a refresh keeps the current list on
-  // screen.
-  const [faults, setFaults] = useState<string[] | null>(null);
-  const [faultsFailed, setFaultsFailed] = useState(false);
-
-  // Poll health status
-  useEffect(() => {
-    if (!HUB_MODE) return;
-
-    async function checkHealth() {
-      try {
-        const response = await fetch('/health');
-        if (response.ok) {
-          const data = (await response.json()) as {status: string};
-          setHealthStatus(data.status === 'ok' ? 'ok' : 'error');
-        } else {
-          setHealthStatus('error');
-        }
-      } catch {
-        setHealthStatus('error');
-      }
-    }
-
-    checkHealth();
-    const interval = setInterval(checkHealth, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Poll faults
-  useEffect(() => {
-    if (!HUB_MODE) return;
-
-    async function fetchFaults() {
-      try {
-        const data = (await hubRequest('/api/v1/faults')) as WireFaults;
-        setFaults(data.items.map(fault => fault.message));
-        setFaultsFailed(false);
-      } catch {
-        setFaultsFailed(true);
-      }
-    }
-
-    fetchFaults();
-    const interval = setInterval(fetchFaults, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
-  if (!HUB_MODE) {
-    return (
-      <div className="space-y-6">
-        <DashboardHeader />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <DashboardHeader />
-      <HubHealth status={healthStatus} />
+      <PageHeader
+        title="Dashboard"
+        description="Monitor your space, builds, and sensor readings."
+      />
+      {HUB_MODE && <HubOverview />}
+    </div>
+  );
+}
+
+function HubOverview() {
+  const health = useHubHealth();
+  const {faults, failed} = useFaults();
+  return (
+    <>
+      <HubHealth status={health} />
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            {(faultsFailed || (faults?.length ?? 0) > 0) && (
+            {(failed || (faults?.length ?? 0) > 0) && (
               <AlertTriangle className="size-5 text-destructive" />
             )}
             Issues
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <FaultList faults={faults} failed={faultsFailed} />
+          <FaultList faults={faults} failed={failed} />
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function DashboardHeader() {
-  return (
-    <PageHeader
-      title="Dashboard"
-      description="Monitor your space, builds, and sensor readings."
-    />
+    </>
   );
 }
 
