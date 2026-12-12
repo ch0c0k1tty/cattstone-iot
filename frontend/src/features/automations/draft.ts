@@ -5,18 +5,18 @@ import {firstHole} from './sentence.ts';
 /** The sentence a rule starts with: While, Every or At. */
 export type Shape = 'while' | 'every' | 'at';
 
-export interface ConditionDraft {
+interface ConditionDraft {
   reading: string;
   op: 'below' | 'above';
   number?: number;
 }
 
-export interface Target {
+interface Target {
   part: string;
   value: string;
 }
 
-interface CommandDraft extends Target {
+export interface CommandDraft extends Target {
   /** null once "for …" is chosen and its length is still open. */
   for?: Duration | null;
 }
