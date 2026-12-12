@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {Cpu, Workflow, Moon, Sun, Wifi, LayoutDashboard} from 'lucide-react';
+import {Cpu, Workflow, Wifi, LayoutDashboard} from 'lucide-react';
 
 import {Button} from '@/components/ui/button.tsx';
 import {Badge} from '@/components/ui/badge.tsx';
@@ -11,6 +11,8 @@ import {DashboardPage} from '@/features/dashboard/DashboardPage.tsx';
 import {SignIn} from '@/features/hub/SignIn.tsx';
 import {useHubSession} from '@/features/hub/use-hub-session.ts';
 import {HUB_MODE} from '@/features/hub/token.ts';
+
+import {ThemeToggle} from './ThemeToggle.tsx';
 
 type Page = 'dashboard' | 'automations' | 'parts';
 
@@ -24,29 +26,6 @@ function getPage(): Page {
   const hash = window.location.hash.slice(1);
 
   return pages.some(page => page.id === hash) ? (hash as Page) : 'dashboard';
-}
-
-function ThemeToggle() {
-  const [dark, setDark] = useState(
-    () => localStorage.getItem('mitty-theme') === 'dark',
-  );
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem('mitty-theme', dark ? 'dark' : 'light');
-  }, [dark]);
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Toggle dark mode"
-      aria-pressed={dark}
-      onClick={() => setDark(!dark)}
-    >
-      {dark ? <Moon className="size-4" /> : <Sun className="size-4" />}
-    </Button>
-  );
 }
 
 export function App() {
