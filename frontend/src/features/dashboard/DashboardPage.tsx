@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
-import {Render} from '@/lib/renders';
+import {Render} from '@/components/Render.tsx';
 import {hubRequest} from '@/features/hub/request';
 import {HUB_MODE} from '@/features/hub/token';
 import {AlertTriangle} from 'lucide-react';
@@ -11,7 +11,7 @@ interface WireFaults {
   items: Array<{message: string}>;
 }
 
-export function Dashboard() {
+export function DashboardPage() {
   const [healthStatus, setHealthStatus] = useState<HealthStatus>('unknown');
   const [loading, setLoading] = useState(true);
   // null until the first response, so a refresh keeps the current list on screen.
