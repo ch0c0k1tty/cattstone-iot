@@ -11,7 +11,7 @@ export const RANGES = [
 export function formatTime(time: number, rangeMs: number) {
   return new Date(time).toLocaleTimeString([], {
     hour: 'numeric',
-    ...(rangeMs <= 60 ? {minute: '2-digit'} : {}),
+    ...(rangeMs <= 60 * 60_000 ? {minute: '2-digit'} : {}),
   });
 }
 
