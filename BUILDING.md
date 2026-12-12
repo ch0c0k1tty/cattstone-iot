@@ -207,8 +207,12 @@ Run these from `frontend` before opening a pull request:
 ```bash
 npm run typecheck
 npm run lint
+npm run format:check
+npm test
 npm run build:hub
 ```
+
+The Dashboard checks workflow runs the same checks, plus the demo build, on every pull request that changes `frontend`.
 
 ## Troubleshooting
 
