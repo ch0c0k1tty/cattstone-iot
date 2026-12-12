@@ -7,13 +7,13 @@ import type {Rule} from './format.ts';
 import {
   changePart,
   control,
-  DEMO_PARTS,
+  DEMO_PHRASEBOOK as DEMO,
   fitsRun,
   holdable,
+  phrasebookFromHub,
   ruleAllows,
-  partsFromHub,
-  setParts,
   type HubPart,
+  type Phrasebook,
 } from './phrasebook.ts';
 import {firstHole, openerKey, tokens, type Token} from './sentence.ts';
 import {HubError} from '@/features/hub/request.ts';
@@ -76,13 +76,13 @@ describe('oneAtATime', () => {
 
 describe('changePart', () => {
   it('starts away from the usual value', () => {
-    expect(changePart(undefined, 'plant-pump')).toStrictEqual({
+    expect(changePart(DEMO, undefined, 'plant-pump')).toStrictEqual({
       part: 'plant-pump',
       value: 'on',
     });
   });
   it('keeps a value the new part has', () => {
-    expect(changePart({value: 'off'}, 'plant-pump')).toStrictEqual({
+    expect(changePart(DEMO, {value: 'off'}, 'plant-pump')).toStrictEqual({
       part: 'plant-pump',
       value: 'off',
     });
@@ -92,7 +92,7 @@ describe('changePart', () => {
 describe('sentences', () => {
   it('reads every shape as the spec words it', () => {
     const read = (shape: Shape, values: Values) =>
-      plain(tokens(d(shape, values)));
+      plain(tokens(d(shape, values), DEMO));
     expect(read('while', {})).toBe(
       'While this is true, keep something this way.',
     );
@@ -161,7 +161,7 @@ describe('sentences', () => {
       at: '07:00',
       command: {part: 'plant-pump', value: 'off', for: '10s'},
     });
-    expect(plain(tokens(stop))).toBe('At 07:00, stop Plant pump.');
+    expect(plain(tokens(stop, DEMO))).toBe('At 07:00, stop Plant pump.');
   });
 
   it('ties each token to its menu', () => {
@@ -171,6 +171,7 @@ describe('sentences', () => {
         verb: 'keep',
         target: {part: 'plant-pump', value: 'off'},
       }),
+      DEMO,
     );
     expect(
       list.map(t => [t.text, t.style, t.open && openerKey(t.open)]),
@@ -188,12 +189,12 @@ describe('sentences', () => {
   });
 
   it('finds the first hole in reading order', () => {
-    expect(firstHole(d('while', {}))).toStrictEqual({
+    expect(firstHole(d('while', {}), DEMO)).toStrictEqual({
       gap: 'condition',
       menu: 'condition',
     });
     expect(
-      firstHole(d('while', {condition: {reading: 'tank', op: 'below'}})),
+      firstHole(d('while', {condition: {reading: 'tank', op: 'below'}}), DEMO),
     ).toStrictEqual({gap: 'condition', menu: 'number'});
     expect(
       firstHole(
@@ -201,11 +202,13 @@ describe('sentences', () => {
           every: '30m',
           command: {part: 'plant-pump', value: 'on', for: null},
         }),
+        DEMO,
       ),
     ).toStrictEqual({gap: 'command', menu: 'duration'});
     expect(
       firstHole(
         d('at', {at: '07:00', command: {part: 'plant-pump', value: 'off'}}),
+        DEMO,
       ),
     ).toBeUndefined();
   });
@@ -250,21 +253,23 @@ const saved: Rule[] = [
 describe('conversion', () => {
   it('converts each rule to a draft and back unchanged', () => {
     for (const rule of saved)
-      expect(toRule(fromRule(rule))).toStrictEqual(rule);
+      expect(toRule(fromRule(rule), DEMO)).toStrictEqual(rule);
   });
 
   it('gives no rule while a hole remains', () => {
-    expect(toRule(newDraft('while', 'r1'))).toBeUndefined();
-    expect(toRule(setGap(fromRule(saved[4]), 'onlyIf', null))).toBeUndefined();
+    expect(toRule(newDraft('while', 'r1'), DEMO)).toBeUndefined();
+    expect(
+      toRule(setGap(fromRule(saved[4]), 'onlyIf', null), DEMO),
+    ).toBeUndefined();
   });
 
   it('keeps filled values when the verb changes', () => {
     const keep = fromRule(saved[3]);
     const back = setGap(setGap(keep, 'verb', 'alert'), 'verb', 'keep');
-    expect(toRule(back)).toStrictEqual(saved[3]);
+    expect(toRule(back, DEMO)).toStrictEqual(saved[3]);
     const alert = fromRule(saved[2]);
     expect(
-      toRule(setGap(setGap(alert, 'verb', 'keep'), 'verb', 'alert')),
+      toRule(setGap(setGap(alert, 'verb', 'keep'), 'verb', 'alert'), DEMO),
     ).toStrictEqual(saved[2]);
   });
 
@@ -274,7 +279,7 @@ describe('conversion', () => {
       value: 'off',
       for: '10s',
     });
-    const stopped = toRule(stop);
+    const stopped = toRule(stop, DEMO);
     expect(stopped).toMatchObject({do: [{part: 'plant-pump', value: 'off'}]});
     expect(stopped?.kind === 'when' && stopped.do[0]).not.toHaveProperty('for');
     const run = setGap(stop, 'command', {
@@ -282,7 +287,7 @@ describe('conversion', () => {
       value: 'on',
       for: '10s',
     });
-    expect(toRule(run)).toStrictEqual(saved[0]);
+    expect(toRule(run, DEMO)).toStrictEqual(saved[0]);
   });
 });
 
@@ -352,12 +357,11 @@ const HUB_PARTS: HubPart[] = [
   sensor('tank', 'Tank', 'level'),
   actor('plant-pump', 'Plant pump', 'pump'),
 ];
+const HUB = phrasebookFromHub(HUB_PARTS);
 
 describe('parts from the hub', () => {
-  afterEach(() => setParts(DEMO_PARTS));
-
   it("turns the hub's parts into readings and controls", () => {
-    const parts = partsFromHub([
+    const parts = phrasebookFromHub([
       ...HUB_PARTS,
       sensor('air', 'Air', 'temperature', '°C'),
       actor('lamp', 'Lamp', 'lamp'),
@@ -389,65 +393,70 @@ describe('parts from the hub', () => {
   });
 
   it('limits runs on a hub', () => {
-    const [pump] = partsFromHub(HUB_PARTS).controls;
+    const [pump] = HUB.controls;
     expect(holdable(pump, 'off')).toBe(true);
     expect(holdable(pump, 'on')).toBe(false);
     expect(fitsRun(pump, '30s')).toBe(true);
     expect(fitsRun(pump, '1m')).toBe(false);
-    const demoPump = control('plant-pump')!;
+    const demoPump = control(DEMO, 'plant-pump')!;
     expect(holdable(demoPump, 'on')).toBe(true);
     expect(fitsRun(demoPump, '5m')).toBe(true);
   });
 
   it('picks a value the part can hold for a keep rule', () => {
-    setParts(partsFromHub(HUB_PARTS));
     const off = {part: 'plant-pump', value: 'off'};
-    expect(changePart(undefined, 'plant-pump', 'keep')).toStrictEqual(off);
-    expect(changePart({value: 'on'}, 'plant-pump', 'keep')).toStrictEqual(off);
-    expect(changePart(undefined, 'plant-pump')).toStrictEqual({
+    expect(changePart(HUB, undefined, 'plant-pump', 'keep')).toStrictEqual(off);
+    expect(changePart(HUB, {value: 'on'}, 'plant-pump', 'keep')).toStrictEqual(
+      off,
+    );
+    expect(changePart(HUB, undefined, 'plant-pump')).toStrictEqual({
       part: 'plant-pump',
       value: 'on',
     });
   });
 
   it('never forbids a part its usual value on a hub', () => {
-    const demoPump = control('plant-pump')!;
+    const demoPump = control(DEMO, 'plant-pump')!;
     expect(ruleAllows('never', demoPump, 'off')).toBe(true);
-    setParts(partsFromHub(HUB_PARTS));
-    const pump = control('plant-pump')!;
+    const pump = control(HUB, 'plant-pump')!;
     expect(ruleAllows('never', pump, 'off')).toBe(false);
     expect(ruleAllows('never', pump, 'on')).toBe(true);
     expect(ruleAllows('keep', pump, 'on')).toBe(false);
     expect(ruleAllows(undefined, pump, 'on')).toBe(true);
     const on = {part: 'plant-pump', value: 'on'};
-    expect(changePart({value: 'off'}, 'plant-pump', 'never')).toStrictEqual(on);
+    expect(
+      changePart(HUB, {value: 'off'}, 'plant-pump', 'never'),
+    ).toStrictEqual(on);
   });
 
   it('opens a time for a command the part cannot hold', () => {
-    setParts(partsFromHub(HUB_PARTS));
     const draft = newDraft('every', 'r1');
     const run = {part: 'plant-pump', value: 'on'};
     const stop = {part: 'plant-pump', value: 'off'};
     const command = (d: Draft) => d.values.command;
-    expect(command(setControl(draft, 'command', run))).toStrictEqual({
+    expect(command(setControl(draft, 'command', run, HUB))).toStrictEqual({
       ...run,
       for: null,
     });
     const timed = setGap(draft, 'command', {...stop, for: '30s'});
-    expect(command(setControl(timed, 'command', run))).toStrictEqual({
+    expect(command(setControl(timed, 'command', run, HUB))).toStrictEqual({
       ...run,
       for: '30s',
     });
-    expect(command(setControl(draft, 'command', stop))).toStrictEqual(stop);
-    expect(setControl(draft, 'target', run).values.target).toStrictEqual(run);
+    expect(command(setControl(draft, 'command', stop, HUB))).toStrictEqual(
+      stop,
+    );
+    expect(setControl(draft, 'target', run, HUB).values.target).toStrictEqual(
+      run,
+    );
   });
 
   it("reads a hub part's sentence as in the demo", () => {
-    const sentences = () =>
-      SAMPLE.automations[0].rules.map(rule => plain(tokens(fromRule(rule))));
-    const demo = sentences();
-    setParts(partsFromHub(HUB_PARTS));
-    expect(sentences()).toStrictEqual(demo);
+    const sentences = (phrasebook: Phrasebook) =>
+      SAMPLE.automations[0].rules.map(rule =>
+        plain(tokens(fromRule(rule), phrasebook)),
+      );
+    expect(sentences(HUB)).toStrictEqual(sentences(DEMO));
   });
 });
 
@@ -508,7 +517,7 @@ describe('localRules', () => {
     });
     const automation = {id: 'lights', name: 'Lights', rules: []};
     await localRules.put(automation);
-    const ids = () => localRules.initial()?.automations.map(a => a.id);
+    const ids = () => localRules.initial()?.doc.automations.map(a => a.id);
     expect(ids()).toStrictEqual(['water-fern', 'lights']);
     await localRules.remove('water-fern');
     expect(ids()).toStrictEqual(['lights']);

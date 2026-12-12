@@ -1,5 +1,5 @@
 import {Trash2} from 'lucide-react';
-import {cn} from 'cn';
+import {cn} from '@/lib/utils.ts';
 
 import {Button} from '@/components/ui/button.tsx';
 import {Card} from '@/components/ui/card.tsx';
@@ -11,6 +11,7 @@ import {
 
 import {setGap, type Draft} from './draft.ts';
 import {GapMenu} from './GapMenu.tsx';
+import type {Phrasebook} from './phrasebook.ts';
 import {openerKey, tokens, type Token} from './sentence.ts';
 
 const STYLES: Record<Token['style'], string> = {
@@ -23,21 +24,25 @@ const STYLES: Record<Token['style'], string> = {
   hole: 'rounded-md border border-dashed px-1.5 text-muted-foreground',
 };
 
-/** A rule's sentence. Given onChange, each token that opens a menu is a button. */
+/**
+ * A rule's sentence. Given onChange, each token that opens a menu is a button.
+ */
 export function Sentence({
   draft,
+  phrasebook,
   open,
   onOpen,
   onChange,
 }: {
   draft: Draft;
+  phrasebook: Phrasebook;
   open?: string | null;
   onOpen?: (key: string | null) => void;
   onChange?: (draft: Draft) => void;
 }) {
   return (
     <span className="text-sm leading-8">
-      {tokens(draft).map((token, i) => {
+      {tokens(draft, phrasebook).map((token, i) => {
         const space = token.style === 'punct' || i === 0 ? '' : ' ';
         const style = STYLES[token.style];
         const {open: opener} = token;
@@ -50,13 +55,19 @@ export function Sentence({
               <PopoverTrigger
                 className={cn(
                   style,
-                  'cursor-pointer rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring',
+                  'cursor-pointer rounded-md hover:bg-accent',
+                  'focus-visible:outline-2 focus-visible:outline-ring',
                 )}
               >
                 {token.text}
               </PopoverTrigger>
               <PopoverContent align="start" className="w-64 gap-1">
-                <GapMenu draft={draft} open={opener} onChange={onChange} />
+                <GapMenu
+                  draft={draft}
+                  open={opener}
+                  phrasebook={phrasebook}
+                  onChange={onChange}
+                />
               </PopoverContent>
             </Popover>
           ) : (
@@ -75,6 +86,7 @@ export function Sentence({
 
 export function RuleCard({
   draft,
+  phrasebook,
   unsaved,
   busy = false,
   problem,
@@ -85,8 +97,12 @@ export function RuleCard({
   onDelete,
 }: {
   draft: Draft;
+  phrasebook: Phrasebook;
   unsaved: boolean;
-  /** Whether a write to this rule's automation is pending, which holds off deleting it. */
+  /**
+   * Whether a write to this rule's automation is pending, which holds off
+   * deleting it.
+   */
   busy?: boolean;
   /** Why storage refused this rule, shown under it. */
   problem?: string;
@@ -105,7 +121,13 @@ export function RuleCard({
         values.verb === 'never' && 'bg-amber-50 dark:bg-amber-950/30',
       )}
     >
-      <Sentence draft={draft} open={open} onOpen={onOpen} onChange={onChange} />
+      <Sentence
+        draft={draft}
+        phrasebook={phrasebook}
+        open={open}
+        onOpen={onOpen}
+        onChange={onChange}
+      />
       <div className="flex gap-1">
         {shape !== 'while' && values.onlyIf === undefined && (
           <Button

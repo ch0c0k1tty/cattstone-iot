@@ -1,6 +1,9 @@
 import {getHubToken, HubAuthError, notifyHubAuthLost} from './token.ts';
 
-/** A hub answer other than 2xx or 401: its status, parsed body, and the hub's message. */
+/**
+ * A hub answer other than 2xx or 401: its status, parsed body, and the hub's
+ * message.
+ */
 export class HubError extends Error {
   readonly status: number;
   readonly body: unknown;

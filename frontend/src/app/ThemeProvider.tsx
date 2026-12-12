@@ -12,7 +12,11 @@ type ThemeProviderProps = {
 
 type ThemeProviderState = {
   theme: Theme;
+  // The theme on screen, with 'system' worked out.
+  resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
+  // Switches to the opposite of what is on screen.
+  toggleTheme: () => void;
 };
 
 const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)';
@@ -42,7 +46,8 @@ function disableTransitionsTemporarily() {
   const style = document.createElement('style');
   style.appendChild(
     document.createTextNode(
-      '*,*::before,*::after{-webkit-transition:none!important;transition:none!important}',
+      '*,*::before,*::after{' +
+        '-webkit-transition:none!important;transition:none!important}',
     ),
   );
   document.head.appendChild(style);
@@ -92,6 +97,10 @@ export function ThemeProvider({
     return defaultTheme;
   });
 
+  const [systemTheme, setSystemTheme] =
+    React.useState<ResolvedTheme>(getSystemTheme);
+  const resolvedTheme = theme === 'system' ? systemTheme : theme;
+
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {
       localStorage.setItem(storageKey, nextTheme);
@@ -100,43 +109,26 @@ export function ThemeProvider({
     [storageKey],
   );
 
-  const applyTheme = React.useCallback(
-    (nextTheme: Theme) => {
-      const root = document.documentElement;
-      const resolvedTheme =
-        nextTheme === 'system' ? getSystemTheme() : nextTheme;
-      const restoreTransitions = disableTransitionOnChange
-        ? disableTransitionsTemporarily()
-        : null;
-
-      root.classList.remove('light', 'dark');
-      root.classList.add(resolvedTheme);
-
-      if (restoreTransitions) {
-        restoreTransitions();
-      }
-    },
-    [disableTransitionOnChange],
-  );
+  const toggleTheme = React.useCallback(() => {
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
 
   React.useEffect(() => {
-    applyTheme(theme);
+    const restoreTransitions = disableTransitionOnChange
+      ? disableTransitionsTemporarily()
+      : null;
+    const root = document.documentElement;
+    root.classList.remove('light', 'dark');
+    root.classList.add(resolvedTheme);
+    restoreTransitions?.();
+  }, [resolvedTheme, disableTransitionOnChange]);
 
-    if (theme !== 'system') {
-      return undefined;
-    }
-
+  React.useEffect(() => {
     const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY);
-    const handleChange = () => {
-      applyTheme('system');
-    };
-
+    const handleChange = () => setSystemTheme(getSystemTheme());
     mediaQuery.addEventListener('change', handleChange);
-
-    return () => {
-      mediaQuery.removeEventListener('change', handleChange);
-    };
-  }, [theme, applyTheme]);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -156,19 +148,7 @@ export function ThemeProvider({
         return;
       }
 
-      setThemeState(currentTheme => {
-        const nextTheme =
-          currentTheme === 'dark'
-            ? 'light'
-            : currentTheme === 'light'
-              ? 'dark'
-              : getSystemTheme() === 'dark'
-                ? 'light'
-                : 'dark';
-
-        localStorage.setItem(storageKey, nextTheme);
-        return nextTheme;
-      });
+      toggleTheme();
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -176,7 +156,7 @@ export function ThemeProvider({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [storageKey]);
+  }, [toggleTheme]);
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -204,11 +184,8 @@ export function ThemeProvider({
   }, [defaultTheme, storageKey]);
 
   const value = React.useMemo(
-    () => ({
-      theme,
-      setTheme,
-    }),
-    [theme, setTheme],
+    () => ({theme, resolvedTheme, setTheme, toggleTheme}),
+    [theme, resolvedTheme, setTheme, toggleTheme],
   );
 
   return (

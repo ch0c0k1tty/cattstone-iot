@@ -1,6 +1,9 @@
 import {vi} from 'vitest';
 
-/** Stands in for the browser's sessionStorage and window, which Vitest's node environment lacks. */
+/**
+ * Stands in for the browser's sessionStorage and window, which Vitest's node
+ * environment lacks.
+ */
 export function stubBrowser() {
   const store = new Map<string, string>();
   vi.stubGlobal('sessionStorage', {
@@ -11,7 +14,10 @@ export function stubBrowser() {
   vi.stubGlobal('window', new EventTarget());
 }
 
-/** Replaces fetch with one answering each call from `answer`, and returns the calls made. */
+/**
+ * Replaces fetch with one answering each call from `answer`, and returns the
+ * calls made.
+ */
 export function stubFetch(
   answer: (url: string, init: RequestInit) => {status: number; body?: unknown},
 ) {

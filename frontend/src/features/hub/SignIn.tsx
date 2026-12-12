@@ -6,7 +6,10 @@ import {Input} from '@/components/ui/input';
 
 import {setHubToken} from './token.ts';
 
-/** Asks for the hub token once per browser tab. The hub checks it on every request. */
+/**
+ * Asks for the hub token once per browser tab. The hub checks it on every
+ * request.
+ */
 export function SignIn({onSignedIn}: {onSignedIn: () => void}) {
   const [token, setToken] = useState('');
   const [error, setError] = useState<string | null>(null);

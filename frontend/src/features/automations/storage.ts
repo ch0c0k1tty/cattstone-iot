@@ -1,12 +1,21 @@
 import {fromRule} from './draft.ts';
 import type {Automation, RuleDocument} from './format.ts';
+import {DEMO_PHRASEBOOK, type Phrasebook} from './phrasebook.ts';
 import {tokens} from './sentence.ts';
 
-/** Where automations live. The hook awaits every call, whichever build it is. */
+/** The automations, and the phrasebook their rules are read with. */
+export interface Loaded {
+  doc: RuleDocument;
+  phrasebook: Phrasebook;
+}
+
+/**
+ * Where automations live. The hook awaits every call, whichever build it is.
+ */
 export interface RuleStorage {
-  /** The document to start with, or null when it has to be loaded first. */
-  initial(): RuleDocument | null;
-  load(): Promise<RuleDocument>;
+  /** What to start with, or null when it has to be loaded first. */
+  initial(): Loaded | null;
+  load(): Promise<Loaded>;
   /** Creates or replaces one automation. */
   put(automation: Automation): Promise<void>;
   /** Creates one automation. Rejects when the id is already taken. */
@@ -48,14 +57,18 @@ export const SAMPLE: RuleDocument = {
   ],
 };
 
-/** The stored document, or the sample when there is none this editor can read. */
+/**
+ * The stored document, or the sample when there is none this editor can read.
+ */
 export function load(stored: string | null): RuleDocument {
   try {
     const doc = JSON.parse(stored ?? 'null') as RuleDocument | null;
     if (doc?.version === 1) {
       // Reading every rule throws on a document the page could not show.
       for (const automation of doc.automations) {
-        automation.rules.forEach(rule => tokens(fromRule(rule)));
+        automation.rules.forEach(rule =>
+          tokens(fromRule(rule), DEMO_PHRASEBOOK),
+        );
       }
       return doc;
     }
@@ -73,6 +86,8 @@ function read(): RuleDocument {
   }
 }
 
+const readLoaded = (): Loaded => ({doc: read(), phrasebook: DEMO_PHRASEBOOK});
+
 function write(change: (automations: Automation[]) => Automation[]) {
   const doc = read();
   try {
@@ -83,22 +98,23 @@ function write(change: (automations: Automation[]) => Automation[]) {
   }
 }
 
-function upsert(automation: Automation) {
-  return (automations: Automation[]) =>
-    automations.some(a => a.id === automation.id)
-      ? automations.map(a => (a.id === automation.id ? automation : a))
-      : [...automations, automation];
+/** The list with `item` in place of the entry with its id, or added last. */
+export function upsert<T extends {id: string}>(list: T[], item: T): T[] {
+  return list.some(entry => entry.id === item.id)
+    ? list.map(entry => (entry.id === item.id ? item : entry))
+    : [...list, item];
 }
 
-const put = async (automation: Automation) => write(upsert(automation));
+const put = async (automation: Automation) =>
+  write(automations => upsert(automations, automation));
 
 /**
  * The demo build's storage: this browser's localStorage, starting from the
  * sample automation.
  */
 export const localRules: RuleStorage = {
-  initial: read,
-  load: async () => read(),
+  initial: readLoaded,
+  load: async () => readLoaded(),
   put,
   create: put,
   remove: async id =>

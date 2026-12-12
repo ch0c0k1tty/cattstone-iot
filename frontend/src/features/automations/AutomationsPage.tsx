@@ -1,5 +1,8 @@
 import {useState, type FormEvent} from 'react';
 
+import {EmptyState} from '@/components/EmptyState.tsx';
+import {Notice} from '@/components/Notice.tsx';
+import {PageHeader} from '@/components/PageHeader.tsx';
 import {Button} from '@/components/ui/button.tsx';
 import {Card} from '@/components/ui/card.tsx';
 import {Input} from '@/components/ui/input.tsx';
@@ -11,6 +14,7 @@ import {
   type Shape,
 } from '@/features/automations/draft.ts';
 import type {Automation} from '@/features/automations/format.ts';
+import type {Phrasebook} from '@/features/automations/phrasebook.ts';
 import {RuleCard, Sentence} from '@/features/automations/RuleCard.tsx';
 import {firstHole, openerKey} from '@/features/automations/sentence.ts';
 import {
@@ -35,12 +39,10 @@ export function AutomationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Automations</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Rules that look after your space on their own.
-        </p>
-      </div>
+      <PageHeader
+        title="Automations"
+        description="Rules that look after your space on their own."
+      />
 
       <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
         <nav className="flex flex-col gap-1" aria-label="Automations">
@@ -60,19 +62,18 @@ export function AutomationsPage() {
         </nav>
 
         {status === 'loading' ? (
-          <p className="text-sm text-muted-foreground">Loading automations…</p>
-        ) : status !== 'ready' ? (
+          <EmptyState role="status">Loading automations…</EmptyState>
+        ) : 'error' in status ? (
           <Problem text={status.error} />
         ) : automation ? (
           <AutomationRules
             key={automation.id}
             automation={automation}
+            phrasebook={status.phrasebook}
             store={store}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Add an automation to start.
-          </p>
+          <EmptyState>Add an automation to start.</EmptyState>
         )}
       </div>
     </div>
@@ -81,16 +82,18 @@ export function AutomationsPage() {
 
 function AutomationRules({
   automation,
+  phrasebook,
   store,
 }: {
   automation: Automation;
+  phrasebook: Phrasebook;
   store: ReturnType<typeof useAutomations>;
 }) {
   // The one open menu: a rule, and a token's key within it.
   const [open, setOpen] = useState<{ruleId: string; key: string} | null>(null);
 
   const openNextHole = (draft: Draft) => {
-    const hole = firstHole(draft);
+    const hole = firstHole(draft, phrasebook);
     setOpen(hole ? {ruleId: draft.id, key: openerKey(hole)} : null);
   };
 
@@ -131,7 +134,7 @@ function AutomationRules({
             </span>
           )}
           <Button
-            disabled={busy || !drafts.some(toRule)}
+            disabled={busy || !drafts.some(d => toRule(d, phrasebook))}
             onClick={() => store.save(automation.id)}
           >
             Save
@@ -144,6 +147,7 @@ function AutomationRules({
         <RuleCard
           key={draft.id}
           draft={draft}
+          phrasebook={phrasebook}
           unsaved={draftOf(draft.id) !== undefined}
           busy={busy}
           problem={problemFor(draft.id)}
@@ -170,7 +174,7 @@ function AutomationRules({
             className="cursor-pointer rounded-md px-2 text-left hover:bg-accent"
             onClick={() => openNextHole(store.addDraft(automation.id, shape))}
           >
-            <Sentence draft={newDraft(shape, '')} />
+            <Sentence draft={newDraft(shape, '')} phrasebook={phrasebook} />
           </button>
         ))}
       </Card>
@@ -179,7 +183,7 @@ function AutomationRules({
 }
 
 function Problem({text}: {text: string | undefined}) {
-  return text ? <p className="text-sm text-destructive">{text}</p> : null;
+  return text ? <Notice tone="destructive">{text}</Notice> : null;
 }
 
 function NewAutomation({onAdd}: {onAdd: (name: string) => void}) {
