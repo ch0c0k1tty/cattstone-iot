@@ -6,7 +6,9 @@ export type Duration = string;
 /** "HH:MM" on a 24-hour clock, such as "07:00". */
 export type TimeOfDay = string;
 
-/** Compares one reading with a number. Exactly one of below and above is set. */
+/**
+ * Compares one reading with a number. Exactly one of below and above is set.
+ */
 export interface Condition {
   reading: string;
   below?: number;

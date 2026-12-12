@@ -23,7 +23,10 @@ export interface ControlPart {
   usual: string;
   /** Per value, its word in "keep Plant pump off" and in "stop Plant pump". */
   values: Words;
-  /** The longest run the hub allows away from the usual value. Absent in the demo, which has no limit. */
+  /**
+   * The longest run the hub allows away from the usual value. Absent in the
+   * demo, which has no limit.
+   */
   maxRunSeconds?: number;
 }
 
@@ -42,7 +45,10 @@ export interface HubPart {
   actorState: {safeState: string; maxRunSeconds: number | null} | null;
 }
 
-/** The words for each type of actor. An actor whose type is missing here is left out of the menus. */
+/**
+ * The words for each type of actor. An actor whose type is missing here is left
+ * out of the menus.
+ */
 const WORDS_BY_PART_TYPE: Record<string, Words> = {
   pump: {
     on: {state: 'running', verb: 'run'},
@@ -75,7 +81,10 @@ export const DEMO_PARTS: Parts = {
 
 let parts = DEMO_PARTS;
 
-/** Replaces the parts list. A hub build calls it before the editor first renders. */
+/**
+ * Replaces the parts list. A hub build calls it before the editor first
+ * renders.
+ */
 export function setParts(next: Parts) {
   parts = next;
 }
@@ -123,7 +132,10 @@ export function partsFromHub(items: HubPart[]): Parts {
   };
 }
 
-/** Whether a part can stay at a value with no time limit: always in the demo, only the usual value on a hub. */
+/**
+ * Whether a part can stay at a value with no time limit: always in the demo,
+ * only the usual value on a hub.
+ */
 export function holdable(part: ControlPart, value: string) {
   return part.maxRunSeconds === undefined || value === part.usual;
 }

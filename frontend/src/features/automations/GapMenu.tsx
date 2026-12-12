@@ -307,7 +307,8 @@ function DurationEntry({
           const seconds = durationSeconds(`${text}${unit}`);
           if (seconds === undefined) return 'Enter a whole number above 0.';
           if (maxSeconds !== undefined && seconds > maxSeconds) {
-            return `Enter a duration up to ${formatDuration(`${maxSeconds}s`)}.`;
+            const max = formatDuration(`${maxSeconds}s`);
+            return `Enter a duration up to ${max}.`;
           }
           return undefined;
         }}

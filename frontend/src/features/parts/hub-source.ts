@@ -76,7 +76,10 @@ interface WireCommand {
 type BuildNames = Map<string, string>;
 // </wire-types>
 
-/** The hub needs a duration for every "on" request. The dashboard's On/Off control has no duration field yet. */
+/**
+ * The hub needs a duration for every "on" request. The dashboard's On/Off
+ * control has no duration field yet.
+ */
 export const MANUAL_RUN_SECONDS = 10;
 const HISTORY_MS = 24 * 60 * 60 * 1000;
 const COMMAND_WAIT_MS = 6000;
@@ -99,7 +102,8 @@ function humanize(id: string) {
 }
 
 function randomKey() {
-  // crypto.randomUUID() needs HTTPS, and a hub on a home network is usually plain HTTP.
+  // crypto.randomUUID() needs HTTPS, and a hub on a home network is usually
+  // plain HTTP.
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
@@ -196,11 +200,13 @@ function toNode(bud: WireBud, parts: WirePart[]): Node {
 }
 
 /**
- * Connects the Parts page to a Mitty hub. Use an empty base URL when the hub serves the dashboard itself.
+ * Connects the Parts page to a Mitty hub. Use an empty base URL when the hub
+ * serves the dashboard itself.
  * This adapter is the only place that knows the hub's wire format.
  */
 export function createHubPartsSource(baseUrl = ''): PartsDataSource {
-  // The hub's clock decides whether a command has expired, so use its time rather than this device's.
+  // The hub's clock decides whether a command has expired, so use its time
+  // rather than this device's.
   let clockOffsetMs = 0;
 
   function request(path: string, init?: RequestInit) {
@@ -213,7 +219,9 @@ export function createHubPartsSource(baseUrl = ''): PartsDataSource {
     signal?: AbortSignal,
   ) {
     const endpoint = part.kind === 'sensor' ? 'readings' : 'state-history';
-    const path = `/api/v1/parts/${encodeURIComponent(part.id)}/${endpoint}?from=${encodeURIComponent(fromIso)}&limit=2000`;
+    const query = new URLSearchParams({from: fromIso, limit: '2000'});
+    const id = encodeURIComponent(part.id);
+    const path = `/api/v1/parts/${id}/${endpoint}?${query}`;
     try {
       const wire = (await request(path, {signal})) as WireHistory;
       return wire.points.map(point => ({
@@ -225,7 +233,8 @@ export function createHubPartsSource(baseUrl = ''): PartsDataSource {
       })) as HistoryPoint[];
     } catch (error) {
       if (error instanceof HubAuthError || signal?.aborted) throw error;
-      return [] as HistoryPoint[]; // one part's history failing should not hide the rest of the page
+      // One part's history failing should not hide the rest of the page.
+      return [] as HistoryPoint[];
     }
   }
 
@@ -285,7 +294,8 @@ export function createHubPartsSource(baseUrl = ''): PartsDataSource {
       },
     )) as WireCommand;
 
-    // The hub accepts a request before the bud confirms it. Wait briefly so problems show up on the page.
+    // The hub accepts a request before the bud confirms it. Wait briefly so
+    // problems show up on the page.
     const deadline = Date.now() + COMMAND_WAIT_MS;
     let command = created;
     while (command.status === 'pending' && Date.now() < deadline) {

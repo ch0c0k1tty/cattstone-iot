@@ -23,7 +23,9 @@ const STYLES: Record<Token['style'], string> = {
   hole: 'rounded-md border border-dashed px-1.5 text-muted-foreground',
 };
 
-/** A rule's sentence. Given onChange, each token that opens a menu is a button. */
+/**
+ * A rule's sentence. Given onChange, each token that opens a menu is a button.
+ */
 export function Sentence({
   draft,
   open,
@@ -50,7 +52,8 @@ export function Sentence({
               <PopoverTrigger
                 className={cn(
                   style,
-                  'cursor-pointer rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring',
+                  'cursor-pointer rounded-md hover:bg-accent',
+                  'focus-visible:outline-2 focus-visible:outline-ring',
                 )}
               >
                 {token.text}
@@ -86,7 +89,10 @@ export function RuleCard({
 }: {
   draft: Draft;
   unsaved: boolean;
-  /** Whether a write to this rule's automation is pending, which holds off deleting it. */
+  /**
+   * Whether a write to this rule's automation is pending, which holds off
+   * deleting it.
+   */
   busy?: boolean;
   /** Why storage refused this rule, shown under it. */
   problem?: string;

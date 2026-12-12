@@ -2,7 +2,9 @@ import {fromRule} from './draft.ts';
 import type {Automation, RuleDocument} from './format.ts';
 import {tokens} from './sentence.ts';
 
-/** Where automations live. The hook awaits every call, whichever build it is. */
+/**
+ * Where automations live. The hook awaits every call, whichever build it is.
+ */
 export interface RuleStorage {
   /** The document to start with, or null when it has to be loaded first. */
   initial(): RuleDocument | null;
@@ -48,7 +50,9 @@ export const SAMPLE: RuleDocument = {
   ],
 };
 
-/** The stored document, or the sample when there is none this editor can read. */
+/**
+ * The stored document, or the sample when there is none this editor can read.
+ */
 export function load(stored: string | null): RuleDocument {
   try {
     const doc = JSON.parse(stored ?? 'null') as RuleDocument | null;

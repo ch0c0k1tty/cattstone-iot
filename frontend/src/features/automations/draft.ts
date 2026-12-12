@@ -21,7 +21,10 @@ interface CommandDraft extends Target {
   for?: Duration | null;
 }
 
-/** What has been filled in, by gap. Gaps the sentence does not show keep their values. */
+/**
+ * What has been filled in, by gap. Gaps the sentence does not show keep their
+ * values.
+ */
 export interface Values {
   verb?: 'keep' | 'never' | 'alert';
   condition?: ConditionDraft;
@@ -56,7 +59,8 @@ export const setGap = <K extends GapName>(
 
 /**
  * Points a target or command at a control and value. A command to a value the
- * part cannot hold opens its "for …" gap, since the hub runs it only for a time.
+ * part cannot hold opens its "for …" gap, since the hub runs it only for a
+ * time.
  */
 export function setControl(
   draft: Draft,

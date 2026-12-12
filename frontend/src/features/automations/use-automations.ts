@@ -12,7 +12,10 @@ import {localRules} from './storage.ts';
 // accepts them.
 const storage = HUB_MODE ? hubRules : localRules;
 
-/** The key problemOf uses for a problem adding an automation, which has no id yet. */
+/**
+ * The key problemOf uses for a problem adding an automation, which has no id
+ * yet.
+ */
 export const NEW_AUTOMATION = '';
 
 export type Status = 'loading' | 'ready' | {error: string};
@@ -29,7 +32,9 @@ export function newId(name: string, taken: string[]): string {
   return id;
 }
 
-/** The next rule id in an automation: one past the highest of r1, r2 and so on. */
+/**
+ * The next rule id in an automation: one past the highest of r1, r2 and so on.
+ */
 export function newRuleId(taken: string[]): string {
   const numbers = taken.map(id => Number(/^r(\d+)$/.exec(id)?.[1] ?? 0));
   return `r${Math.max(0, ...numbers) + 1}`;
@@ -144,7 +149,10 @@ export function useAutomations() {
     /** Whether a write under this key is waiting for storage. */
     busy: writes.busy,
 
-    /** Adds an automation and returns its id, or undefined when storage refused it. */
+    /**
+     * Adds an automation and returns its id, or undefined when storage refused
+     * it.
+     */
     async addAutomation(name: string): Promise<string | undefined> {
       const id = newId(
         name,

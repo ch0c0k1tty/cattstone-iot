@@ -1,4 +1,7 @@
-/** Where the dashboard keeps the hub token. It lives in this tab's session storage, never in the URL. */
+/**
+ * Where the dashboard keeps the hub token. It lives in this tab's session
+ * storage, never in the URL.
+ */
 const KEY = 'mitty-hub-token';
 const AUTH_LOST = 'mitty-hub-auth-lost';
 
@@ -24,7 +27,9 @@ export function clearHubToken() {
   sessionStorage.removeItem(KEY);
 }
 
-/** Called when the hub rejects the token, so the sign-in screen can come back. */
+/**
+ * Called when the hub rejects the token, so the sign-in screen can come back.
+ */
 export function notifyHubAuthLost() {
   clearHubToken();
   window.dispatchEvent(new Event(AUTH_LOST));

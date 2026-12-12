@@ -5,7 +5,9 @@ import type {Automation, RuleDocument} from './format.ts';
 import {partsFromHub, setParts, type HubPart} from './phrasebook.ts';
 import type {RuleStorage} from './storage.ts';
 
-/** What went wrong with a write: in one rule, or with the automation as a whole. */
+/**
+ * What went wrong with a write: in one rule, or with the automation as a whole.
+ */
 export interface Problem {
   ruleId: string | null;
   message: string;
@@ -40,7 +42,10 @@ export const hubRules: RuleStorage = {
   remove: id => hubRequest(path(id), {method: 'DELETE'}).then(() => undefined),
 };
 
-/** What to show for a failed write. Null for a lost sign-in, which brings back the sign-in screen instead. */
+/**
+ * What to show for a failed write. Null for a lost sign-in, which brings back
+ * the sign-in screen instead.
+ */
 export function problemFrom(error: unknown): Problem | null {
   if (error instanceof HubAuthError) return null;
   if (error instanceof HubError) {

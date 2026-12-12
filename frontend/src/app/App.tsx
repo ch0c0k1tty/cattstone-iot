@@ -11,6 +11,7 @@ import {DashboardPage} from '@/features/dashboard/DashboardPage.tsx';
 import {SignIn} from '@/features/hub/SignIn.tsx';
 import {useHubSession} from '@/features/hub/use-hub-session.ts';
 import {HUB_MODE} from '@/features/hub/token.ts';
+import {cn} from '@/lib/utils.ts';
 
 import {ThemeToggle} from './ThemeToggle.tsx';
 
@@ -45,8 +46,18 @@ export function App() {
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
-        <div className="flex min-h-16 flex-wrap items-center gap-4 px-4 md:px-6">
+      <header
+        className={cn(
+          'sticky top-0 z-50 border-b',
+          'bg-background/95 backdrop-blur',
+        )}
+      >
+        <div
+          className={cn(
+            'flex min-h-16 flex-wrap items-center gap-4',
+            'px-4 md:px-6',
+          )}
+        >
           <span className="text-2xl font-bold tracking-tight text-primary">
             mitty
           </span>
