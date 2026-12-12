@@ -1,4 +1,4 @@
-import type {PointerEvent} from 'react';
+import type {KeyboardEvent, PointerEvent} from 'react';
 
 import {Button} from '@/components/ui/button.tsx';
 import {
@@ -7,11 +7,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card.tsx';
+import {cn} from '@/lib/utils.ts';
 
-import {fmtTime} from './readings.ts';
+import {clamp, formatTime} from './readings.ts';
 import {PartStrips} from './PartStrips.tsx';
-import type {Part, ReadingValue} from './types.ts';
+import type {Part, SetControl} from './types.ts';
 
+/** A routine's parts, with a history cursor shared by all their strips. */
 export function RoutinePanel({
   name,
   parts,
@@ -19,7 +21,7 @@ export function RoutinePanel({
   to,
   cursor,
   setCursor,
-  pending,
+  disabled,
   commit,
 }: {
   name: string;
@@ -27,26 +29,10 @@ export function RoutinePanel({
   from: number;
   to: number;
   cursor: number | null;
-  setCursor: (t: number | null) => void;
-  pending: string | null;
-  commit: (
-    partId: string,
-    metricId: string,
-    value: ReadingValue,
-  ) => Promise<void>;
+  setCursor: (time: number | null) => void;
+  disabled: boolean;
+  commit: SetControl;
 }) {
-  const place = (event: PointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(
-      0,
-      Math.min(1, (event.clientX - rect.left) / rect.width),
-    );
-    setCursor(ratio > 0.985 ? null : from + ratio * (to - from));
-  };
-  const ratio =
-    cursor === null
-      ? 1
-      : Math.max(0, Math.min(1, (cursor - from) / (to - from)));
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -60,67 +46,117 @@ export function RoutinePanel({
             from={from}
             to={to}
             cursor={cursor}
-            disabled={pending !== null}
+            disabled={disabled}
             commit={commit}
           />
         ))}
-        <div className="mt-3 space-y-2">
-          <div className="flex justify-between pl-0 font-mono text-[11px] text-muted-foreground">
-            <span>{fmtTime(from, to - from)}</span>
-            <span>{cursor === null ? 'Now' : fmtTime(cursor, to - from)}</span>
-            <span>{fmtTime(to, to - from)}</span>
-          </div>
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label={`History cursor for ${name}`}
-            aria-valuemin={Math.floor(from)}
-            aria-valuemax={Math.ceil(to)}
-            aria-valuenow={Math.round(cursor ?? to)}
-            aria-valuetext={
-              cursor === null ? 'Now' : new Date(cursor).toLocaleString()
-            }
-            className="relative h-6 cursor-ew-resize touch-pan-y rounded-md bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
-            onPointerDown={event => {
-              event.currentTarget.setPointerCapture(event.pointerId);
-              place(event);
-            }}
-            onPointerMove={event => {
-              if (
-                event.buttons === 1 &&
-                event.currentTarget.hasPointerCapture(event.pointerId)
-              )
-                place(event);
-            }}
-            onKeyDown={event => {
-              const step = (to - from) / 100;
-              if (event.key === 'End') setCursor(null);
-              else if (event.key === 'Home') setCursor(from);
-              else if (event.key === 'ArrowLeft')
-                setCursor(Math.max(from, (cursor ?? to) - step));
-              else if (event.key === 'ArrowRight') {
-                const next = (cursor ?? to) + step;
-                setCursor(next >= to ? null : next);
-              } else return;
-              event.preventDefault();
-            }}
-          >
-            <div
-              className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary"
-              style={{left: `${ratio * 100}%`}}
-            />
-            <div
-              className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-background"
-              style={{left: `${ratio * 100}%`}}
-            />
-          </div>
-          {cursor !== null && (
-            <Button variant="ghost" size="sm" onClick={() => setCursor(null)}>
-              Return to now
-            </Button>
-          )}
-        </div>
+        <HistoryCursor
+          name={name}
+          from={from}
+          to={to}
+          cursor={cursor}
+          setCursor={setCursor}
+        />
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * A slider over the strips' time range. Its right end, and null, mean now,
+ * where the strips show live controls.
+ */
+function HistoryCursor({
+  name,
+  from,
+  to,
+  cursor,
+  setCursor,
+}: {
+  name: string;
+  from: number;
+  to: number;
+  cursor: number | null;
+  setCursor: (time: number | null) => void;
+}) {
+  const range = to - from;
+  const ratio = cursor === null ? 1 : clamp((cursor - from) / range, 0, 1);
+
+  const place = (event: PointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const at = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+    // The last stretch snaps to now, so it's easy to drag back to.
+    setCursor(at > 0.985 ? null : from + at * range);
+  };
+
+  const step = (event: KeyboardEvent) => {
+    const now = cursor ?? to;
+    const stepMs = range / 100;
+    if (event.key === 'End') setCursor(null);
+    else if (event.key === 'Home') setCursor(from);
+    else if (event.key === 'ArrowLeft') setCursor(Math.max(from, now - stepMs));
+    else if (event.key === 'ArrowRight') {
+      setCursor(now + stepMs >= to ? null : now + stepMs);
+    } else return;
+    event.preventDefault();
+  };
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div
+        className={cn(
+          'flex justify-between',
+          'font-mono text-[11px] text-muted-foreground',
+        )}
+      >
+        <span>{formatTime(from, range)}</span>
+        <span>{cursor === null ? 'Now' : formatTime(cursor, range)}</span>
+        <span>{formatTime(to, range)}</span>
+      </div>
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label={`History cursor for ${name}`}
+        aria-valuemin={Math.floor(from)}
+        aria-valuemax={Math.ceil(to)}
+        aria-valuenow={Math.round(cursor ?? to)}
+        aria-valuetext={
+          cursor === null ? 'Now' : new Date(cursor).toLocaleString()
+        }
+        className={cn(
+          'relative h-6 cursor-ew-resize touch-pan-y rounded-md bg-muted/40',
+          'focus-visible:outline-2 focus-visible:outline-ring',
+        )}
+        onPointerDown={event => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          place(event);
+        }}
+        onPointerMove={event => {
+          const dragging =
+            event.buttons === 1 &&
+            event.currentTarget.hasPointerCapture(event.pointerId);
+          if (dragging) place(event);
+        }}
+        onKeyDown={step}
+      >
+        <div
+          className="pointer-events-none absolute inset-y-0"
+          style={{left: `${ratio * 100}%`}}
+        >
+          <div className="h-full w-0.5 bg-primary" />
+          <div
+            className={cn(
+              'absolute top-1/2 left-px size-3 -translate-1/2 rounded-full',
+              'border-2 border-primary bg-background',
+            )}
+          />
+        </div>
+      </div>
+      {cursor !== null && (
+        <Button variant="ghost" size="sm" onClick={() => setCursor(null)}>
+          Return to now
+        </Button>
+      )}
+    </div>
   );
 }

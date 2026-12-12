@@ -1,5 +1,7 @@
 import {useState, type FormEvent} from 'react';
 
+import {Notice} from '@/components/Notice.tsx';
+import {PageHeader} from '@/components/PageHeader.tsx';
 import {Button} from '@/components/ui/button.tsx';
 import {Card} from '@/components/ui/card.tsx';
 import {Input} from '@/components/ui/input.tsx';
@@ -35,12 +37,10 @@ export function AutomationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Automations</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Rules that look after your space on their own.
-        </p>
-      </div>
+      <PageHeader
+        title="Automations"
+        description="Rules that look after your space on their own."
+      />
 
       <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
         <nav className="flex flex-col gap-1" aria-label="Automations">
@@ -60,7 +60,9 @@ export function AutomationsPage() {
         </nav>
 
         {status === 'loading' ? (
-          <p className="text-sm text-muted-foreground">Loading automations…</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading automations…
+          </p>
         ) : status !== 'ready' ? (
           <Problem text={status.error} />
         ) : automation ? (
@@ -179,7 +181,7 @@ function AutomationRules({
 }
 
 function Problem({text}: {text: string | undefined}) {
-  return text ? <p className="text-sm text-destructive">{text}</p> : null;
+  return text ? <Notice tone="destructive">{text}</Notice> : null;
 }
 
 function NewAutomation({onAdd}: {onAdd: (name: string) => void}) {

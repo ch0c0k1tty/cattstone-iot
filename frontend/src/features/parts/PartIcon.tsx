@@ -1,23 +1,42 @@
-import {Droplets, Gauge, Lightbulb, Plug, Thermometer} from 'lucide-react';
+import {
+  Droplets,
+  Gauge,
+  Lightbulb,
+  Plug,
+  Thermometer,
+  type LucideIcon,
+} from 'lucide-react';
 
-import type {Part} from './types.ts';
+import {cn} from '@/lib/utils.ts';
+
+import type {Part, PartKind} from './types.ts';
+
+/** The first entry whose word appears in the part's type or name wins. */
+const ICONS: Array<{words: string[]; icon: LucideIcon}> = [
+  {words: ['pump'], icon: Droplets},
+  {words: ['light'], icon: Lightbulb},
+  {words: ['temper', 'air'], icon: Thermometer},
+  {words: ['moist'], icon: Gauge},
+];
+
+const COLORS: Record<PartKind, string> = {
+  sensor: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  actor: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+};
 
 export function PartIcon({part}: {part: Part}) {
   const name = `${part.type} ${part.name}`.toLowerCase();
-  const I = name.includes('pump')
-    ? Droplets
-    : name.includes('light')
-      ? Lightbulb
-      : name.includes('temper') || name.includes('air')
-        ? Thermometer
-        : name.includes('moist')
-          ? Gauge
-          : Plug;
+  const Icon =
+    ICONS.find(({words}) => words.some(word => name.includes(word)))?.icon ??
+    Plug;
   return (
     <div
-      className={`grid size-11 shrink-0 place-items-center rounded-xl border ${part.kind === 'sensor' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-blue-500/10 text-blue-700 dark:text-blue-300'}`}
+      className={cn(
+        'grid size-11 shrink-0 place-items-center rounded-xl border',
+        COLORS[part.kind],
+      )}
     >
-      <I className="size-5" />
+      <Icon className="size-5" />
     </div>
   );
 }

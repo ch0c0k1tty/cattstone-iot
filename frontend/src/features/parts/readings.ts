@@ -1,22 +1,42 @@
-import type {Metric, ReadingValue} from './types.ts';
+import type {HistoryPoint, Metric, ReadingValue} from './types.ts';
 
-export const RANGES = [60, 360, 1440] as const;
-export const fmtTime = (time: number, range: number) =>
-  new Date(time).toLocaleTimeString([], {
+/** The history ranges a person can pick. */
+export const RANGES = [
+  {minutes: 60, label: '1 hour'},
+  {minutes: 360, label: '6 hours'},
+  {minutes: 1440, label: '1 day'},
+] as const;
+
+/** Shows minutes only for ranges of an hour or less. */
+export function formatTime(time: number, rangeMs: number) {
+  return new Date(time).toLocaleTimeString([], {
     hour: 'numeric',
-    ...(range <= 60 ? {minute: '2-digit' as const} : {}),
+    ...(rangeMs <= 60 ? {minute: '2-digit'} : {}),
   });
-export const toMs = (at: string) => new Date(at).getTime();
-export const present = (value: ReadingValue, unit?: string) =>
-  value === null
-    ? '—'
-    : typeof value === 'boolean'
-      ? value
-        ? 'On'
-        : 'Off'
-      : `${value}${unit ? ` ${unit}` : ''}`;
+}
 
+export function toMs(at: string) {
+  return new Date(at).getTime();
+}
+
+/** A reading as a person reads it, such as `42 %` or `On`. */
+export function present(value: ReadingValue, unit?: string) {
+  if (value === null) return '—';
+  if (typeof value === 'boolean') return value ? 'On' : 'Off';
+  return unit ? `${value} ${unit}` : `${value}`;
+}
+
+/** The metric's history, oldest first. */
+export function sortedHistory(metric: Metric): HistoryPoint[] {
+  return [...metric.history].sort((a, b) => toMs(a.at) - toMs(b.at));
+}
+
+/** The value the metric held at `time`, or null before its first reading. */
 export function valueAt(metric: Metric, time: number): ReadingValue {
-  const points = [...metric.history].sort((a, b) => toMs(a.at) - toMs(b.at));
-  return points.filter(point => toMs(point.at) <= time).at(-1)?.value ?? null;
+  const before = sortedHistory(metric).filter(p => toMs(p.at) <= time);
+  return before.at(-1)?.value ?? null;
+}
+
+export function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
 }

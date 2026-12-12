@@ -78,3 +78,5 @@ export interface PartsDataSource {
     value: ReadingValue,
   ): Promise<void>;
 }
+
+export type SetControl = PartsDataSource['setControl'];

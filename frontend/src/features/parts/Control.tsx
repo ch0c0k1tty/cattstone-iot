@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select.tsx';
 
 import {present} from './readings.ts';
-import type {Metric, Part, ReadingValue} from './types.ts';
+import type {Metric, Part, SetControl} from './types.ts';
 
 export function Control({
   part,
@@ -22,20 +22,19 @@ export function Control({
   part: Part;
   metric: Metric;
   disabled: boolean;
-  commit: (
-    partId: string,
-    metricId: string,
-    value: ReadingValue,
-  ) => Promise<void>;
+  commit: SetControl;
 }) {
   const [draft, setDraft] = useState(String(metric.value ?? metric.min ?? 0));
-  if (!metric.writable)
+  const label = `Set ${part.name}: ${metric.label}`;
+
+  if (!metric.writable) {
     return (
       <span className="font-mono text-sm tabular-nums">
         {present(metric.value, metric.unit)}
       </span>
     );
-  if (metric.options?.length)
+  }
+  if (metric.options?.length) {
     return (
       <Select
         value={String(metric.value ?? '')}
@@ -44,11 +43,7 @@ export function Control({
           void commit(part.id, metric.id, value);
         }}
       >
-        <SelectTrigger
-          size="sm"
-          className="h-8 w-28"
-          aria-label={`Set ${part.name}: ${metric.label}`}
-        >
+        <SelectTrigger size="sm" className="h-8 w-28" aria-label={label}>
           <SelectValue placeholder="Choose" />
         </SelectTrigger>
         <SelectContent>
@@ -60,25 +55,26 @@ export function Control({
         </SelectContent>
       </Select>
     );
+  }
+
+  const inRange = (number: number) =>
+    Number.isFinite(number) &&
+    (metric.min === undefined || number >= metric.min) &&
+    (metric.max === undefined || number <= metric.max);
+
   return (
     <form
       className="flex items-center gap-1"
       onSubmit={event => {
         event.preventDefault();
         const number = Number(draft);
-        if (
-          !Number.isFinite(number) ||
-          (metric.min !== undefined && number < metric.min) ||
-          (metric.max !== undefined && number > metric.max)
-        )
-          return;
-        void commit(part.id, metric.id, number);
+        if (inRange(number)) void commit(part.id, metric.id, number);
       }}
     >
       <Input
         type="number"
         className="h-8 w-20"
-        aria-label={`Set ${part.name}: ${metric.label}`}
+        aria-label={label}
         min={metric.min}
         max={metric.max}
         value={draft}

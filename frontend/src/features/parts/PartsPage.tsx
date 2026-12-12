@@ -1,6 +1,9 @@
 import {useMemo, useState} from 'react';
 import {AlertTriangle, CircleHelp, RefreshCw} from 'lucide-react';
 
+import {EmptyState} from '@/components/EmptyState.tsx';
+import {Notice} from '@/components/Notice.tsx';
+import {PageHeader} from '@/components/PageHeader.tsx';
 import {Button} from '@/components/ui/button.tsx';
 import {HUB_MODE} from '@/features/hub/token.ts';
 
@@ -12,11 +15,14 @@ import {RoutinePanel} from './RoutinePanel.tsx';
 import type {Part, PartsDataSource} from './types.ts';
 import {useParts} from './use-parts.ts';
 
-// Stable instance: swapping this prop is all that's needed to connect a real provider.
+// One instance for the page's lifetime. Passing another source is all it takes
+// to show other data.
 const demoSource = createDemoPartsSource();
 const defaultSource: PartsDataSource = HUB_MODE
   ? createHubPartsSource()
   : demoSource;
+
+const DEFAULT_MINUTES = 1440;
 
 export function PartsPage({
   source = defaultSource,
@@ -24,7 +30,7 @@ export function PartsPage({
   source?: PartsDataSource;
 }) {
   const {data, loading, error, pending, refresh, setControl} = useParts(source);
-  const [minutes, setMinutes] = useState<number>(1440);
+  const [minutes, setMinutes] = useState<number>(DEFAULT_MINUTES);
   const [cursor, setCursor] = useState<number | null>(null);
   const [to] = useState(() => (data ? toMs(data.updatedAt) : Date.now()));
   const from = to - minutes * 60_000;
@@ -35,27 +41,24 @@ export function PartsPage({
 
   return (
     <section className="space-y-6" aria-label="Parts">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Parts</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Readings, controls, and connections in your space.
-          </p>
-        </div>
+      <PageHeader
+        title="Parts"
+        description="Readings, controls, and connections in your space."
+      >
         <div className="flex items-center gap-2">
           <div className="flex gap-1" role="group" aria-label="History range">
-            {RANGES.map(r => (
+            {RANGES.map(range => (
               <Button
-                key={r}
+                key={range.minutes}
                 size="sm"
-                variant={r === minutes ? 'secondary' : 'outline'}
-                aria-pressed={r === minutes}
+                variant={range.minutes === minutes ? 'secondary' : 'outline'}
+                aria-pressed={range.minutes === minutes}
                 onClick={() => {
-                  setMinutes(r);
+                  setMinutes(range.minutes);
                   setCursor(null);
                 }}
               >
-                {r === 60 ? '1 hour' : r === 360 ? '6 hours' : '1 day'}
+                {range.label}
               </Button>
             ))}
           </div>
@@ -68,44 +71,28 @@ export function PartsPage({
             <RefreshCw className="size-4" />
           </Button>
         </div>
-      </div>
+      </PageHeader>
       {error && (
-        <div
-          role="alert"
-          className="flex gap-2 rounded-lg border border-destructive/40 p-3 text-sm text-destructive"
-        >
-          <AlertTriangle className="size-4 shrink-0" />
+        <Notice tone="destructive" icon={AlertTriangle}>
           {error}
-        </div>
+        </Notice>
       )}
       {loading && !data ? (
-        <div
-          role="status"
-          className="rounded-lg border p-8 text-muted-foreground"
-        >
-          Loading parts…
-        </div>
+        <EmptyState role="status">Loading parts…</EmptyState>
       ) : !data ? (
-        <div className="rounded-lg border p-8 text-muted-foreground">
-          No hub data available. Check your data source.
-        </div>
+        <EmptyState>No hub data available. Check your data source.</EmptyState>
       ) : (
         <>
           {source === demoSource && (
-            <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
-              <CircleHelp className="size-4" />
+            <Notice tone="muted" icon={CircleHelp}>
               Demo data — commands change only the in-memory example, not
               physical hardware.
-            </div>
+            </Notice>
           )}
           {data.notices?.map((notice, index) => (
-            <div
-              key={index}
-              className="flex items-center gap-2 rounded-lg border p-3 text-sm"
-            >
-              <AlertTriangle className="size-4" />
+            <Notice key={index} icon={AlertTriangle}>
               {notice}
-            </div>
+            </Notice>
           ))}
           <Network data={data} />
           {data.routines.map(routine => (
@@ -119,14 +106,14 @@ export function PartsPage({
               to={to}
               cursor={cursor}
               setCursor={setCursor}
-              pending={pending}
+              disabled={pending !== null}
               commit={setControl}
             />
           ))}
           {!data.routines.length && (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <EmptyState className="border-dashed text-center">
               No builds have parts yet.
-            </div>
+            </EmptyState>
           )}
           <p className="text-xs text-muted-foreground">
             Last snapshot: {new Date(data.updatedAt).toLocaleString()}.
