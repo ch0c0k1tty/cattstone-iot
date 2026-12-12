@@ -17,9 +17,9 @@ const history = (values: number[], minutesApart = 15): HistoryPoint[] =>
 const seed: PartsSnapshot = {
   updatedAt: new Date(now).toISOString(),
   hub: {id: 'hub-1', name: 'Mitty Hub', status: 'online'},
-  nodes: [
+  buds: [
     {
-      id: 'node-1',
+      id: 'bud-1',
       name: 'Window Bud',
       status: 'online',
       sockets: [
@@ -33,7 +33,7 @@ const seed: PartsSnapshot = {
       ],
     },
     {
-      id: 'node-2',
+      id: 'bud-2',
       name: 'Shelf Bud',
       status: 'online',
       sockets: [
@@ -50,7 +50,7 @@ const seed: PartsSnapshot = {
       type: 'Capacitive moisture sensor',
       kind: 'sensor',
       status: 'online',
-      nodeId: 'node-1',
+      budId: 'bud-1',
       socket: 'a0',
       usedBy: ['Basil'],
       metrics: [
@@ -74,7 +74,7 @@ const seed: PartsSnapshot = {
       type: '5V pump',
       kind: 'actor',
       status: 'online',
-      nodeId: 'node-1',
+      budId: 'bud-1',
       socket: 'd1',
       usedBy: ['Basil'],
       metrics: [
@@ -104,7 +104,7 @@ const seed: PartsSnapshot = {
       type: 'Temperature and humidity',
       kind: 'sensor',
       status: 'online',
-      nodeId: 'node-2',
+      budId: 'bud-2',
       socket: 'i2c0',
       usedBy: ['Shelf plants'],
       metrics: [
@@ -138,7 +138,7 @@ const seed: PartsSnapshot = {
       type: 'Dimmable grow light',
       kind: 'actor',
       status: 'online',
-      nodeId: 'node-2',
+      budId: 'bud-2',
       socket: 'pwm1',
       usedBy: ['Shelf plants'],
       metrics: [

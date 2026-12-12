@@ -5,7 +5,7 @@ import type {
   ConnectionStatus,
   HistoryPoint,
   Metric,
-  Node,
+  Bud,
   Part,
   PartsDataSource,
   PartsSnapshot,
@@ -168,14 +168,14 @@ function toPart(
     type: humanize(part.partTypeId),
     kind: part.kind,
     status: connection(part),
-    nodeId: part.budId,
+    budId: part.budId,
     socket: part.id,
     usedBy: part.buildIds.map(id => buildNames.get(id) ?? id),
     metrics,
   };
 }
 
-function toNode(bud: WireBud, parts: WirePart[]): Node {
+function toBud(bud: WireBud, parts: WirePart[]): Bud {
   const fallbackActions = parts.flatMap(p => {
     if (p.budId !== bud.id || p.kind !== 'actor' || !p.actorState) return [];
     const name = p.name.toLowerCase();
@@ -252,7 +252,7 @@ export function createHubPartsSource(baseUrl = ''): PartsDataSource {
     const snapshot: PartsSnapshot = {
       updatedAt: space.generatedAt,
       hub: {id: space.hub.hubId, name: space.hub.name, status: 'online'},
-      nodes: space.buds.map(bud => toNode(bud, space.parts)),
+      buds: space.buds.map(bud => toBud(bud, space.parts)),
       parts: space.parts.map((part, index) =>
         toPart(part, buildNames, histories[index]),
       ),

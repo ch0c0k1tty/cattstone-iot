@@ -104,7 +104,7 @@ function PartDetails({part}: {part: Part}) {
     >
       <div className="font-medium text-foreground">{part.type}</div>
       <div>
-        Connected to {part.nodeId} · {part.socket}
+        Connected to {part.budId} · {part.socket}
       </div>
       <div>Used by: {part.usedBy.join(', ') || 'No builds'}</div>
       {part.description && <p className="mt-1">{part.description}</p>}

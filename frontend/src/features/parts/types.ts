@@ -31,7 +31,7 @@ export interface Part {
   type: string;
   kind: PartKind;
   status: ConnectionStatus;
-  nodeId: string;
+  budId: string;
   socket: string;
   description?: string;
   usedBy: string[];
@@ -43,7 +43,7 @@ export interface Socket {
   label: string;
   partId: string | null;
 }
-export interface Node {
+export interface Bud {
   id: string;
   name: string;
   status: ConnectionStatus;
@@ -63,7 +63,7 @@ export interface Routine {
 export interface PartsSnapshot {
   updatedAt: string;
   hub: Hub;
-  nodes: Node[];
+  buds: Bud[];
   parts: Part[];
   routines: Routine[];
   notices?: string[];

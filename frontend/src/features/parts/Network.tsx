@@ -7,12 +7,12 @@ import {Button} from '@/components/ui/button.tsx';
 import {Card, CardContent} from '@/components/ui/card.tsx';
 import {cn} from '@/lib/utils.ts';
 
-import type {Node, Part, PartsSnapshot, Socket} from './types.ts';
+import type {Bud, Part, PartsSnapshot, Socket} from './types.ts';
 
-/** The hub and its nodes. Picking a node shows its sockets. */
+/** The hub and its buds. Picking a bud shows its sockets. */
 export function Network({data}: {data: PartsSnapshot}) {
   const [selected, setSelected] = useState<string | null>(null);
-  const node = data.nodes.find(n => n.id === selected);
+  const bud = data.buds.find(b => b.id === selected);
   return (
     <Card>
       <CardContent className="space-y-4">
@@ -22,33 +22,33 @@ export function Network({data}: {data: PartsSnapshot}) {
             <span className="font-medium">{data.hub.name}</span>
             <StatusDot status={data.hub.status} />
           </div>
-          {data.nodes.map(n => {
-            const open = selected === n.id;
+          {data.buds.map(b => {
+            const open = selected === b.id;
             const Chevron = open ? ChevronDown : ChevronRight;
             return (
               <Button
-                key={n.id}
+                key={b.id}
                 size="sm"
                 variant={open ? 'secondary' : 'ghost'}
                 className="h-auto py-1"
-                onClick={() => setSelected(open ? null : n.id)}
+                onClick={() => setSelected(open ? null : b.id)}
                 aria-expanded={open}
               >
                 <Render name="bud-on" size="md" />
-                {n.name}
-                <StatusDot status={n.status} />
+                {b.name}
+                <StatusDot status={b.status} />
                 <Chevron className="size-3" />
               </Button>
             );
           })}
         </div>
-        {node && <NodeDetails node={node} parts={data.parts} />}
+        {bud && <BudDetails bud={bud} parts={data.parts} />}
       </CardContent>
     </Card>
   );
 }
 
-function NodeDetails({node, parts}: {node: Node; parts: Part[]}) {
+function BudDetails({bud, parts}: {bud: Bud; parts: Part[]}) {
   return (
     <div
       className={cn(
@@ -57,7 +57,7 @@ function NodeDetails({node, parts}: {node: Node; parts: Part[]}) {
       )}
     >
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {node.sockets.map(socket => (
+        {bud.sockets.map(socket => (
           <SocketCard
             key={socket.id}
             socket={socket}
@@ -68,16 +68,16 @@ function NodeDetails({node, parts}: {node: Node; parts: Part[]}) {
       <div>
         <div className="flex items-center gap-2 text-sm font-semibold">
           <ShieldCheck className="size-4" />
-          Node safety behavior
+          Bud safety behavior
         </div>
-        {node.fallbackActions.length ? (
+        {bud.fallbackActions.length ? (
           <ul
             className={cn(
               'mt-2 list-inside list-disc space-y-1',
               'text-xs text-muted-foreground',
             )}
           >
-            {node.fallbackActions.map((action, i) => (
+            {bud.fallbackActions.map((action, i) => (
               <li key={i}>{action}</li>
             ))}
           </ul>
