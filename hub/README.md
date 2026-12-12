@@ -16,13 +16,13 @@ GitHub Actions runs the same build and tests on every push that changes `hub/` (
 
 ## Run with the dashboard
 
-1. Build the dashboard in hub mode: `cd frontend/mitty-dashboard && npm ci && npm run build:hub`. That creates `frontend/mitty-dashboard/dist`.
+1. Build the dashboard in hub mode: `cd frontend && npm ci && npm run build:hub`. That creates `frontend/dist`.
 2. Start the hub:
 
 ```bash
 export MITTY_TOKEN="$(head -c 24 /dev/urandom | base64 | tr -d '=+/')"
 echo "$MITTY_TOKEN"     # you will paste this into the dashboard once
-./build/mitty-hub --sim --dev --static-dir ../frontend/mitty-dashboard/dist --watering-interval-seconds 60
+./build/mitty-hub --sim --dev --static-dir ../frontend/dist --watering-interval-seconds 60
 ```
 
 3. Open http://127.0.0.1:8080 and paste the token.

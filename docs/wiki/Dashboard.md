@@ -2,7 +2,7 @@
 
 The sentence on screen is the rule.
 
-The design on this page runs in full in the [live mockup](https://mitty-mockup.vercel.app/), against a simulated hub. The dashboard itself lives in [`frontend/mitty-dashboard`](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/frontend/mitty-dashboard) and is built with React and TypeScript. So far it has the Parts screen, which shows demo data or, in hub mode, connects to the [hub prototype](Hub#the-prototype) once the person signs in.
+The design on this page runs in full in the [live mockup](https://mitty-mockup.vercel.app/), against a simulated hub. The dashboard itself lives in [`frontend`](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/frontend) and is built with React and TypeScript. So far it has the Parts screen, which shows demo data or, in hub mode, connects to the [hub prototype](Hub#the-prototype) once the person signs in.
 
 ## Screens
 

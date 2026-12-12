@@ -55,7 +55,7 @@ target_link_libraries(att-client-test PRIVATE hubcore)
 add_test(NAME att-client-test COMMAND att-client-test)
 
 # --- React dashboard (optional) -------------------------------------------
-set(MITTY_DASHBOARD_DIR "${CMAKE_SOURCE_DIR}/../frontend/mitty-dashboard"
+set(MITTY_DASHBOARD_DIR "${CMAKE_SOURCE_DIR}/../frontend"
         CACHE PATH "Folder with the dashboard's package.json")
 option(MITTY_BUILD_DASHBOARD "Build the React dashboard together with the hub" OFF)
 

@@ -10,7 +10,7 @@ The MVP is due by June 2027.
 
 | Piece | State |
 | --- | --- |
-| Dashboard | A [React app](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/frontend/mitty-dashboard) with the Parts screen built. The rule editor exists so far only in the [live mockup](https://mitty-mockup.vercel.app/). |
+| Dashboard | A [React app](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/frontend) with the Parts screen built. The rule editor exists so far only in the [live mockup](https://mitty-mockup.vercel.app/). |
 | Hub | A [C++ prototype](https://github.com/ch0c0k1tty/cattstone-iot/tree/main/hub) that runs one watering setup against a simulated bud |
 | Bud firmware | Not started |
 
