@@ -5,9 +5,9 @@ import {Button} from '@/components/ui/button.tsx';
 import {Badge} from '@/components/ui/badge.tsx';
 import {Separator} from '@/components/ui/separator.tsx';
 
-import {Automations} from '@/pages/Automations.tsx';
-import {Parts} from '@/pages/Parts.tsx';
-import {Dashboard} from '@/pages/Dashboard.tsx';
+import {AutomationsPage} from '@/features/automations/AutomationsPage.tsx';
+import {PartsPage} from '@/features/parts/PartsPage.tsx';
+import {DashboardPage} from '@/features/dashboard/DashboardPage.tsx';
 import {SignIn} from '@/features/hub/SignIn.tsx';
 import {useHubSession} from '@/features/hub/use-hub-session.ts';
 import {HUB_MODE} from '@/features/hub/token.ts';
@@ -49,7 +49,7 @@ function ThemeToggle() {
   );
 }
 
-export default function App() {
+export function App() {
   const [page, setPage] = useState<Page>(getPage);
   const {signedIn, setSignedIn, signOut} = useHubSession();
 
@@ -115,11 +115,11 @@ export default function App() {
           <SignIn onSignedIn={() => setSignedIn(true)} />
         ) : (
           <>
-            {page === 'dashboard' && <Dashboard />}
+            {page === 'dashboard' && <DashboardPage />}
 
-            {page === 'automations' && <Automations />}
+            {page === 'automations' && <AutomationsPage />}
 
-            {page === 'parts' && <Parts />}
+            {page === 'parts' && <PartsPage />}
           </>
         )}
       </main>

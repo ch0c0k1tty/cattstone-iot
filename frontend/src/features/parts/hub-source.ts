@@ -1,3 +1,6 @@
+import {hubRequest} from '@/features/hub/request.ts';
+import {HubAuthError} from '@/features/hub/token.ts';
+
 import type {
   ConnectionStatus,
   HistoryPoint,
@@ -7,9 +10,7 @@ import type {
   PartsDataSource,
   PartsSnapshot,
   ReadingValue,
-} from '@/features/parts/types';
-import {hubRequest} from './request.ts';
-import {HubAuthError} from './token.ts';
+} from './types.ts';
 
 // <wire-types>
 // Shapes returned by the hub API. Only the fields this adapter reads.

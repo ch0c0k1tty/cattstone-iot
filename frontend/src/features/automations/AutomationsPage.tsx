@@ -9,18 +9,18 @@ import {
   toRule,
   type Draft,
   type Shape,
-} from '@/features/rules/draft.ts';
-import type {Automation} from '@/features/rules/format.ts';
-import {RuleCard, Sentence} from '@/features/rules/RuleCard.tsx';
-import {firstHole, openerKey} from '@/features/rules/sentence.ts';
+} from '@/features/automations/draft.ts';
+import type {Automation} from '@/features/automations/format.ts';
+import {RuleCard, Sentence} from '@/features/automations/RuleCard.tsx';
+import {firstHole, openerKey} from '@/features/automations/sentence.ts';
 import {
   NEW_AUTOMATION,
   useAutomations,
-} from '@/features/rules/use-automations.ts';
+} from '@/features/automations/use-automations.ts';
 
 const SHAPES: Shape[] = ['while', 'every', 'at'];
 
-export function Automations() {
+export function AutomationsPage() {
   const store = useAutomations();
   const [selectedId, setSelectedId] = useState<string>();
 

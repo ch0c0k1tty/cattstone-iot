@@ -31,7 +31,7 @@ import {
 
 import {createDemoPartsSource} from '@/features/parts/demo-source.ts';
 import {useParts} from '@/features/parts/use-parts.ts';
-import {createHubPartsSource} from '@/features/hub/hub-source.ts';
+import {createHubPartsSource} from '@/features/parts/hub-source.ts';
 import {HUB_MODE} from '@/features/hub/token.ts';
 
 import type {
@@ -43,7 +43,7 @@ import type {
   ReadingValue,
 } from '@/features/parts/types.ts';
 
-import {Render} from '@/lib/renders.tsx';
+import {Render} from '@/components/Render.tsx';
 
 // Stable instance: swapping this prop is all that's needed to connect a real provider.
 const demoSource = createDemoPartsSource();
@@ -344,7 +344,7 @@ function Control({
   );
 }
 
-function PartRows({
+function PartStrips({
   part,
   from,
   to,
@@ -429,7 +429,7 @@ function PartRows({
   );
 }
 
-function RoutineStrips({
+function RoutinePanel({
   name,
   parts,
   from,
@@ -471,7 +471,7 @@ function RoutineStrips({
       </CardHeader>
       <CardContent>
         {parts.map(part => (
-          <PartRows
+          <PartStrips
             key={part.id}
             part={part}
             from={from}
@@ -622,7 +622,11 @@ function Network({data}: {data: PartsSnapshot}) {
   );
 }
 
-export function Parts({source = defaultSource}: {source?: PartsDataSource}) {
+export function PartsPage({
+  source = defaultSource,
+}: {
+  source?: PartsDataSource;
+}) {
   const {data, loading, error, pending, refresh, setControl} = useParts(source);
   const [minutes, setMinutes] = useState<number>(1440);
   const [cursor, setCursor] = useState<number | null>(null);
@@ -709,7 +713,7 @@ export function Parts({source = defaultSource}: {source?: PartsDataSource}) {
           ))}
           <Network data={data} />
           {data.routines.map(routine => (
-            <RoutineStrips
+            <RoutinePanel
               key={routine.id}
               name={routine.name}
               parts={routine.partIds

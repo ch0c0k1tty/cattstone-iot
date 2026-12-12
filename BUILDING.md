@@ -75,13 +75,13 @@ The first build runs `npm ci`, which takes a minute. Later builds only rebuild t
 ### Option B: by hand
 
 ```bash
-cd frontend/mitty-dashboard
+cd frontend
 npm ci
 npm run build:hub
-cd ../..
+cd ..
 ```
 
-Either way, the built dashboard ends up in `frontend/mitty-dashboard/dist`.
+Either way, the built dashboard ends up in `frontend/dist`.
 
 Use `build:hub`, not `build`. Plain `build` makes the demo-data version, which doesn't connect to the hub.
 
@@ -94,7 +94,7 @@ export MITTY_TOKEN="$(head -c 24 /dev/urandom | base64 | tr -d '=+/')"
 echo "$MITTY_TOKEN"   # copy this; you'll paste it into the dashboard
 
 ./hub/build/mitty-hub --sim --dev \
-  --static-dir frontend/mitty-dashboard/dist \
+  --static-dir frontend/dist \
   --watering-interval-seconds 60
 ```
 
@@ -165,7 +165,7 @@ The hub can also connect to a real bud over Bluetooth Low Energy. This needs a L
    export MITTY_TOKEN=<your token>
    export MITTY_BUD_KEY=6d697474792d64656d6f2d6b65793031
    sudo -E ./hub/build/mitty-hub --ble AA:BB:CC:DD:EE:FF \
-     --static-dir frontend/mitty-dashboard/dist --demo-fixed-tank
+     --static-dir frontend/dist --demo-fixed-tank
    ```
 
    - Opening a Bluetooth socket needs root, so this uses `sudo -E`, which keeps your variables. To run without `sudo`, run `sudo setcap cap_net_raw,cap_net_admin+eip hub/build/mitty-hub` once after each build.
@@ -196,13 +196,13 @@ The hub can also connect to a real bud over Bluetooth Low Energy. This needs a L
 1. **File → Open** the repo folder. CLion loads `hub/CMakeLists.txt`.
 2. To build the dashboard too, go to **Settings → Build, Execution, Deployment → CMake** and add `-DMITTY_BUILD_DASHBOARD=ON` to **CMake options**. Only CMake flags go here, not hub options.
 3. Go to **Run → Edit Configurations → mitty-hub** and fill in:
-   - **Program arguments:** `--sim --dev --static-dir $PROJECT_DIR$/frontend/mitty-dashboard/dist --watering-interval-seconds 60`
+   - **Program arguments:** `--sim --dev --static-dir $PROJECT_DIR$/frontend/dist --watering-interval-seconds 60`
    - **Environment variables:** `MITTY_TOKEN=<your token>`
 4. Click **Run**. To run the tests, use the **hub-tests** or **All CTest** configuration.
 
 ## Checking the dashboard code
 
-Run these from `frontend/mitty-dashboard` before opening a pull request:
+Run these from `frontend` before opening a pull request:
 
 ```bash
 npm run typecheck
