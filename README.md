@@ -101,7 +101,7 @@ Mitty is open source and lives in two public repositories:
 
 ## Contributing
 
-Mitty is built by the CattStone team. The code is public, but this repository doesn't accept outside contributions. To report a bug, open an issue here. Team members, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Mitty is built by the CattStone team. The code is public, but this repository doesn't accept outside contributions. To report a bug, open an issue here. Team members, see [CONTRIBUTING.md](CONTRIBUTING.md). For the dashboard code, see [frontend/README.md](frontend/README.md).
 
 ## License
 
